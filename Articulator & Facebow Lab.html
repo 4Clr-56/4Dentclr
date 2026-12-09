@@ -1,0 +1,934 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Articulator & Facebow Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style id="css">
+/* layout: landing (two instrument cards) → app = 3D stage + instrument panel; stacks on phones */
+:root{--bg:#eceff1;--card:#fff;--ink:#14202a;--mute:#56656f;--line:#cfd8de;--acc:#0b6b86;--on:#fff;--stage:#dde4e8;--ok:#2c7a3b;--warn:#9a520c;--bad:#b0332a;--hl:#f2b21b;--ours:#c2410c;
+--f:'IBM Plex Sans','IBM Plex Sans Thai',system-ui,sans-serif;--fc:'IBM Plex Sans Condensed','IBM Plex Sans Thai',system-ui,sans-serif;--fm:'IBM Plex Mono',ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161b;--card:#172129;--ink:#e3eaee;--mute:#98a9b3;--line:#2c3a44;--acc:#62bfd9;--on:#06222b;--stage:#1b262e;--ok:#7cc98a;--warn:#e0a25a;--bad:#ef8a80;--ours:#fb923c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f161b;--card:#172129;--ink:#e3eaee;--mute:#98a9b3;--line:#2c3a44;--acc:#62bfd9;--on:#06222b;--stage:#1b262e;--ok:#7cc98a;--warn:#e0a25a;--bad:#ef8a80;--ours:#fb923c;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f);margin:0}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-block:10px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font:700 1.05rem var(--fc);margin:0;letter-spacing:.02em}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--on)}
+#landing{max-width:940px;margin:0 auto;padding-block:40px 56px;display:flex;flex-direction:column;gap:18px}
+#landing h2{font:700 clamp(1.7rem,4vw,2.4rem)/1.2 var(--fc);margin:0;text-wrap:balance}
+#landing p{margin:0;color:var(--mute);max-width:65ch}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.choice{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:20px;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:8px}
+.choice:hover{border-color:var(--acc)}
+.choice b{font:700 1.4rem var(--fc)}
+.tag{font:500 .72rem var(--fm);color:var(--acc);letter-spacing:.08em;text-transform:uppercase}
+.choice ul{margin:0;padding-left:18px;color:var(--mute);font-size:.9rem}
+#app{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,24vw,380px);height:calc(100dvh - 54px)}
+#app.wide{grid-template-columns:minmax(0,1fr)}#app.wide #panel{display:none}
+#stage{position:relative;background:var(--stage);min-width:0;overflow:hidden}
+#cv{width:100%;height:100%;display:block;touch-action:none;outline:none}
+#cv:focus-visible{box-shadow:inset 0 0 0 3px var(--acc)}
+#hs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.hs{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;margin:-11px 0 0 -11px}
+.hs .dot{width:22px;height:22px;border-radius:50%;background:var(--hl);color:#2b1d00;font:600 .7rem/22px var(--fm);text-align:center;box-shadow:0 0 0 3px color-mix(in srgb,var(--hl) 35%,transparent)}
+.hs .lb{font:600 .72rem var(--f);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap;opacity:0;transition:opacity .15s}
+.hs:hover .lb,.hs:focus-visible .lb,.hs.sel .lb{opacity:1}
+.hs.sel .dot{background:var(--acc);color:var(--on)}
+.hs.tag{pointer-events:none;margin:-6px 0 0 -6px}
+.hs.tag .dot{width:12px;height:12px;background:var(--acc);box-shadow:none}
+.hs.tag .lb{opacity:.92;font-weight:500}
+.stagebar{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.stagebar button{background:var(--card)}
+.hint{position:absolute;right:12px;bottom:10px;max-width:45%;text-align:right;font:500 .72rem var(--fm);color:var(--mute);pointer-events:none;margin:0}
+#panel{overflow-y:auto;background:var(--card);border-left:1px solid var(--line);padding-block:14px 48px;display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:860px){#app{grid-template-columns:1fr;grid-template-rows:58vh auto;height:auto}#panel{border-left:0;border-top:1px solid var(--line);overflow:visible}.hint{display:none}}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.box.ours{border-color:var(--ours)}
+h3{font:700 .78rem var(--fc);text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:0}
+h4{font:700 1.15rem/1.25 var(--fc);margin:0}
+p{margin:0}
+.small{font-size:.82rem;color:var(--mute)}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge{font:500 .72rem var(--fm);padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+.badge.arc{border-color:var(--acc);color:var(--acc)}
+.badge.non{border-color:var(--warn);color:var(--warn)}
+.badge.ours{background:var(--ours);border-color:var(--ours);color:#fff;font-family:var(--f);font-weight:600}
+ul.notes{margin:0;padding-left:18px;font-size:.86rem;display:flex;flex-direction:column;gap:3px}
+ul.notes li.flag{color:var(--warn)}
+select,input[type=number],textarea{font:inherit;width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:5em;resize:vertical}
+label.sel{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.85rem}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px;border-radius:8px}
+.ctl label{font-weight:600;font-size:.88rem}
+.ctl output{font:500 .85rem var(--fm);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--acc)}
+.ctl .why,.ctl .rec{grid-column:1/-1;font-size:.76rem;color:var(--mute)}
+.ctl .rec{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ctl .rec button{padding:2px 8px;font-size:.76rem}
+.ctl.off label{color:var(--mute)}
+.ctl input[type=number]{width:5.5em;padding:3px 6px}
+.flash{animation:flash 1.4s}
+@keyframes flash{0%,40%{background:color-mix(in srgb,var(--hl) 40%,transparent)}100%{background:transparent}}
+button{font:600 .86rem var(--f);padding:7px 11px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+button.pri{background:var(--acc);color:var(--on)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chk{display:flex;gap:8px;align-items:center;font-size:.86rem}
+.chk input{accent-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.log{font-size:.86rem;padding:8px 10px;border-radius:8px;border-left:4px solid var(--acc);background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.log.ok{border-color:var(--ok)}.log.warn{border-color:var(--warn)}.log.bad{border-color:var(--bad)}
+.rec4{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center}
+.st{font:500 .72rem var(--fm);padding:2px 6px;border-radius:6px;border:1px solid var(--line);color:var(--mute);text-align:center}
+.st.ok{color:var(--ok);border-color:var(--ok)}
+.screw{border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px}
+.screw.locked{border-color:var(--ok)}
+.err{font:500 .8rem var(--fm)}.err.ok{color:var(--ok)}.err.no{color:var(--bad)}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+ol.steps li.done{color:var(--ok)}
+ol.steps li.cur{font-weight:600}
+details summary{cursor:pointer;font-weight:600;font-size:.88rem}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;font-size:.8rem;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
+.mono{font-family:var(--fm);font-variant-numeric:tabular-nums}
+.owner{border:1px dashed var(--ours);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.guide{border:2px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.prog{display:flex;gap:3px}.prog i{flex:1;height:5px;border-radius:3px;background:var(--line)}.prog i.done{background:var(--ok)}.prog i.cur{background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.8rem}.lg{display:inline-flex;align-items:center;gap:5px}.lg i{width:10px;height:10px;border-radius:50%;display:inline-block}.lg i.big{width:14px;height:14px;border:2px solid var(--ink);background:transparent}
+.dock{position:absolute;top:10px;right:10px;width:min(300px,calc(100% - 20px));z-index:3;border:2px solid var(--hl);border-radius:10px;overflow:hidden;background:var(--card);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.dock .dh{display:flex;justify-content:space-between;gap:8px;background:var(--hl);color:#2b1d00;font:700 .74rem var(--fc);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px}
+.dock .db{padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+#dcard,#gdock{pointer-events:none}#dcard>*,#gdock>*{pointer-events:auto}
+.dock.mini{border:0;background:none;box-shadow:none;width:auto}.dpill{background:var(--hl);color:#2b1d00;border:0;border-radius:99px;font:700 .78rem var(--fc);padding:6px 12px;box-shadow:0 3px 10px rgba(0,0,0,.2)}.dhide{margin-left:8px;padding:0 8px;font:600 .7rem var(--f);background:rgba(255,255,255,.6);border:0;color:#2b1d00;border-radius:6px}
+.dcard{position:absolute;left:0;top:52px;max-height:min(60vh,calc(100% - 62px));width:min(280px,calc(100% - 44px));touch-action:pan-y;z-index:3;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.dcard .ch{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line)}
+.dcard .cb{overflow-y:auto;overscroll-behavior:contain;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+.pill{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:3}.pill button{writing-mode:vertical-rl;transform:rotate(180deg);padding:14px 7px;background:var(--card);border-left:0;border-radius:8px 0 0 8px;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+@media (max-width:860px){.dock{top:52px}}
+.pulse{outline:3px solid var(--hl);outline-offset:2px;animation:pulse 2s ease-out}@keyframes pulse{0%,50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--hl) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+</style>
+<div id="root"></div>
+<template id="tpl">
+<header class="gut">
+  <h1>Articulator &amp; Facebow Lab</h1>
+  <nav class="tabs" aria-label="Simulator">
+    <button id="tGuide" type="button"></button>
+    <button id="tLang" type="button"></button>
+    <button id="tHome" type="button" aria-pressed="true"></button>
+    <button id="tArt" type="button" aria-pressed="false"></button>
+    <button id="tFb" type="button" aria-pressed="false"></button>
+  </nav>
+</header>
+<main id="landing" class="gut"></main>
+<div id="app" hidden>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hs"></div>
+    <div class="stagebar"><button id="bReset" type="button"></button><button id="bHs" type="button" aria-pressed="true"></button><button id="bPanel" type="button"></button></div>
+    <p class="hint" id="hint"></p>
+    <div id="gdock" class="dock" hidden></div>
+    <div id="dcard"></div>
+  </div>
+  <aside id="panel" class="gut" aria-live="polite"></aside>
+</div>
+</template>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="application/json" id="cfg">{"rec":{},"info":{}}</script>
+<script id="js">
+(()=>{
+'use strict';
+const D=Math.PI/180,$=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function h(t,a,...k){const e=document.createElement(t);for(const n in a||{}){const v=a[n];if(v==null||v===false)continue;if(n.startsWith('on'))e[n]=v;else e.setAttribute(n,v===true?'':v)}for(const c of k.flat(9))if(c!=null&&c!==false)e.append(c.nodeType?c:String(c));return e}
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let LANG=store.get('lang','en');
+const T=x=>x==null?'':typeof x==='string'?x:(x[LANG]??x.en);
+const N=(en,th)=>({en,th});
+const CFG=JSON.parse($('#cfg').textContent);CFG.rec=CFG.rec||{};CFG.info=CFG.info||{};
+$('#root').append($('#tpl').content.cloneNode(true));
+const OWN={can:false,edit:false,art:null,dirty:false,msg:''};
+
+/* ---------- 3D core: renderer, orbit camera, hotspot overlay, tweens ---------- */
+const GL={
+  init(){
+    this.cv=$('#cv');this.r=new THREE.WebGLRenderer({canvas:this.cv,antialias:true,alpha:true});
+    this.r.setPixelRatio(Math.min(devicePixelRatio,2));
+    this.cam=new THREE.PerspectiveCamera(36,1,.1,400);
+    this.o={th:.7,ph:1.15,r:40,t:new THREE.Vector3()};this.hs=[];this.anims=[];this.showHs=true;this.showTags=true;
+    this.bind();new ResizeObserver(()=>this.size()).observe($('#stage'));
+    const loop=t=>{this.tick(t);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+  },
+  size(){const p=$('#stage'),w=p.clientWidth,hh=p.clientHeight;if(!w||!hh)return;this.r.setSize(w,hh,false);this.cam.aspect=w/hh;this.cam.updateProjectionMatrix()},
+  use(scene,view){this.scene=scene;this.home=view;this.reset();this.clearHs();this.size()},
+  reset(){const v=this.home;if(v)Object.assign(this.o,{th:v.th,ph:v.ph,r:v.r,t:v.t.clone()})},
+  lights(s){s.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.9));const d=new THREE.DirectionalLight(0xffffff,.85);d.position.set(14,26,20);s.add(d);const d2=new THREE.DirectionalLight(0xffffff,.35);d2.position.set(-16,8,-12);s.add(d2)},
+  bind(){
+    // one pointer = rotate (mouse: right/middle/Shift = pan); two pointers = pinch zoom + pan.
+    // Pointer list is rebuilt on every primary pointerdown so a lost "up" can never swap the gestures.
+    const c=this.cv,P=new Map(),o=this.o;let pinch=0;
+    const drop=e=>{P.delete(e.pointerId);pinch=0};
+    c.addEventListener('pointerdown',e=>{if(e.isPrimary)P.clear();try{c.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,s:e.shiftKey,t:e.pointerType});pinch=0});
+    c.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+      if(P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch&&d)o.r=clamp(o.r*pinch/d,10,95);pinch=d;this.pan(dx/2,dy/2);return}
+      if(p.t==='mouse'&&(p.b!==0||p.s))this.pan(dx,dy);else{o.th-=dx*.008;o.ph=clamp(o.ph-dy*.008,.12,2.98)}});
+    for(const ev of['pointerup','pointercancel','lostpointercapture'])c.addEventListener(ev,drop);
+    c.addEventListener('wheel',e=>{e.preventDefault();o.r=clamp(o.r*(1+e.deltaY*.001),10,95)},{passive:false});
+    c.addEventListener('contextmenu',e=>e.preventDefault());c.tabIndex=0;
+    c.addEventListener('keydown',e=>{const k={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];
+      if(k){e.preventDefault();o.th+=k[0];o.ph=clamp(o.ph-k[1],.12,2.98)}else if(e.key==='+'||e.key==='=')o.r=clamp(o.r*.9,10,95);else if(e.key==='-')o.r=clamp(o.r*1.1,10,95)});
+  },
+  pan(dx,dy){const s=this.o.r*.0016,m=this.cam.matrix;this.o.t.addScaledVector(new THREE.Vector3().setFromMatrixColumn(m,0),-dx*s).addScaledVector(new THREE.Vector3().setFromMatrixColumn(m,1),dy*s)},
+  tween(ms,fn){ms=reduce?Math.min(ms,150):ms;return new Promise(res=>this.anims.push({t0:performance.now(),ms,fn,res}))},
+  tick(t){
+    for(const a of[...this.anims]){const k=Math.min(1,(t-a.t0)/a.ms);a.fn(k<.5?2*k*k:1-(-2*k+2)**2/2);if(k>=1){this.anims.splice(this.anims.indexOf(a),1);a.res()}}
+    if(!this.scene||$('#app').hidden)return;const o=this.o,sp=Math.sin(o.ph);
+    this.cam.position.set(o.t.x+o.r*sp*Math.sin(o.th),o.t.y+o.r*Math.cos(o.ph),o.t.z+o.r*sp*Math.cos(o.th));this.cam.lookAt(o.t);this.cam.updateMatrixWorld();
+    HL.tick(t);this.r.render(this.scene,this.cam);this.place();
+  },
+  addHs(obj,local,label,opt={}){
+    const b=h('button',{class:'hs'+(opt.tag?' tag':''),type:'button',title:label,'aria-label':label,tabindex:opt.tag?'-1':null},h('span',{class:'dot','aria-hidden':'true'},opt.n??''),h('span',{class:'lb'},label));
+    if(opt.on)b.onclick=()=>{this.hs.forEach(x=>x.el.classList.remove('sel'));b.classList.add('sel');opt.on()};
+    $('#hs').append(b);const r={obj,local,el:b,tag:!!opt.tag};this.hs.push(r);return r},
+  clearHs(){this.hs=[];$('#hs').replaceChildren()},
+  place(){const w=this.cv.clientWidth,hh=this.cv.clientHeight,v=new THREE.Vector3();
+    for(const s of this.hs){let vis=this.showHs&&(!s.tag||this.showTags);for(let o=s.obj;o&&vis;o=o.parent)if(!o.visible)vis=false;
+      if(vis){s.obj.localToWorld(v.copy(s.local));v.project(this.cam);vis=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05}
+      s.el.hidden=!vis;if(vis)s.el.style.transform=`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*hh).toFixed(1)}px)`}}
+};
+
+/* ---------- geometry helpers ---------- */
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.6,roughness:.38},o));
+let MAT;
+function mats(){MAT={steel:mat(0xc3cbd1,{metalness:.8,roughness:.28}),dark:mat(0x30363c,{metalness:.45,roughness:.45}),stone:mat(0xe9c766,{metalness:0,roughness:.85}),
+  plaster:mat(0xf1ede4,{metalness:0,roughness:.9}),tooth:mat(0xfbf8f0,{metalness:0,roughness:.45}),plate:mat(0x5d6a75,{metalness:.2,roughness:.6}),
+  brass:mat(0xc9a24a,{metalness:.8,roughness:.3}),red:mat(0xc0392b,{metalness:.1,roughness:.5}),green:mat(0x2e9b4f,{metalness:.1,roughness:.5}),
+  amber:mat(0xf2b21b,{metalness:.1,roughness:.45,emissive:0x4a3000}),yellow:mat(0xf2c230,{metalness:.15,roughness:.4}),wax:mat(0xd2553e,{metalness:0,roughness:.7}),
+  baseU:mat(0xb8a987,{metalness:0,roughness:.9}),baseL:mat(0x8f9aa6,{metalness:0,roughness:.9}),toothSel:mat(0xffe9a8,{metalness:0,roughness:.45,emissive:0x5a4000}),
+  skin:mat(0xe3b096,{metalness:0,roughness:.85,transparent:true,opacity:.4,depthWrite:false})}}
+const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
+const box=(w,hh,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,hh,d),m,x,y,z);
+const cyl=(r,hh,m,x,y,z,seg=24)=>mesh(new THREE.CylinderGeometry(r,r,hh,seg),m,x,y,z);
+const sph=(r,m,x,y,z)=>mesh(new THREE.SphereGeometry(r,28,18),m,x,y,z);
+const grp=(...k)=>{const g=new THREE.Group();k.forEach(c=>g.add(c));return g};
+function knob(r,m){const g=grp(cyl(r,.45,m,0,0,0,20));for(let i=0;i<10;i++){const a=i*Math.PI/5,t=box(.14,.5,.22,m,Math.cos(a)*r,0,Math.sin(a)*r);t.rotation.y=-a;g.add(t)}g.add(box(r*1.6,.08,.12,MAT.amber,0,.27,0));return g}
+function rod(a,b,r,m){const d=new THREE.Vector3().subVectors(b,a),c=cyl(r,d.length(),m);c.position.copy(a).addScaledVector(d,.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return c}
+function horseshoe(ro,ri,rzo,rzi,depth,m){const s=new THREE.Shape(),N=24,a0=-100*D,a1=100*D;
+  for(let i=0;i<=N;i++){const t=a0+(a1-a0)*i/N,x=ro*Math.sin(t),z=rzo*Math.cos(t);i?s.lineTo(x,-z):s.moveTo(x,-z)}
+  for(let i=N;i>=0;i--){const t=a0+(a1-a0)*i/N;s.lineTo(ri*Math.sin(t),-rzi*Math.cos(t))}
+  const o=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false}),m);o.rotation.x=-Math.PI/2;return o}
+/* (casts built by OCC.cast below) */
+const lerp=(pts,x)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,b]=[pts[i-1],pts[i]];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return pts.at(-1)[1]};
+
+/* ---------- procedural teeth + occlusal contact engine (engine in mm, scene in cm) ---------- */
+const OCC={scheme:'canine',ig:40,cg:50,cusp:20,spee:1.5,wil:8,oj:2.5,trace:false,low:[],up:[],marks:{L:[],U:[]},done:{},interf:{},sweep:null,R:null,lastKey:''};
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const ARCH={u:{w:[8.5,6.5,7.5,7,6.5,10,9],b:[7,6,8,9,9,11,11],h:[9.5,8.5,9,7.5,7,6.5,6]},l:{w:[5,5.5,7,7,7,11,10.5],b:[6,6,7.5,7.5,8,10.5,10],h:[8,8,9,7.5,7,6.5,6]},t:['i','i','c','p','p','m','m']};
+const COL={c:0x2563eb,p:0xdc2626,w:0x16a34a,n:0xc026d3};
+function archCurve(off){const P=[[0,36],[15,36],[24,12],[25,-12]],pts=[];
+  for(let i=0;i<=240;i++){const t=i/240,u=1-t;pts.push({x:u*u*u*P[0][0]+3*u*u*t*P[1][0]+3*u*t*t*P[2][0]+t*t*t*P[3][0],z:u*u*u*P[0][1]+3*u*u*t*P[1][1]+3*u*t*t*P[2][1]+t*t*t*P[3][1]})}
+  pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z);p.tx=(b.x-a.x)/l;p.tz=(b.z-a.z)/l});
+  let s=0;pts.forEach((p,i)=>{const o=off?off(i/240):0;p.x+=-p.tz*o;p.z+=p.tx*o;if(i)s+=Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z);p.s=s});return pts}
+function atS(pts,s){let i=pts.findIndex(p=>p.s>=s);if(i<1)i=i<0?pts.length-1:1;const a=pts[i-1],b=pts[i],k=clamp((s-a.s)/((b.s-a.s)||1),0,1);return{x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k,tx:a.tx,tz:a.tz}}
+function cuspSet(t,up,m,b,H){ // [X (mesial +), Z (buccal +), height]
+  if(t==='m')return up?[[.45*m,.5*b,H],[-.45*m,.5*b,.85*H],[.25*m,-.5*b,1.1*H],[-.5*m,-.5*b,.7*H]]:[[.55*m,.5*b,.95*H],[0,.55*b,.9*H],[-.62*m,.4*b,.7*H],[.45*m,-.5*b,1.05*H],[-.3*m,-.5*b,H]];
+  if(t==='p')return[[0,.5*b,H],[0,-.5*b,(up?.85:.6)*H]];
+  if(t==='c')return[[0,.12*b,H]];return[]}
+function crownGeo(t,up,md,bl,H,ch,sx){ // ellipsoid crown, occlusal half replaced by a cusp/fossa/marginal-ridge height field
+  const g=new THREE.SphereGeometry(1,22,16),p=g.attributes.position,m=md/2,b=bl/2,cs=cuspSet(t,up,m,b,H).map(c=>[c[0]*sx,c[1],c[2]]),s2=(Math.min(m,b)*.45)**2;
+  for(let i=0;i<p.count;i++){const ux=p.getX(i),uy=p.getY(i),uz=p.getZ(i),w=smooth(.15,.85,uy);let X=ux*m,Z=uz*b,Y=-ch/2+uy*ch/2;
+    if(t==='i'&&uz<0)Z*=1+.35*Math.exp(-(((uy+.15)/.3)**2)); // cingulum bulge on the lingual
+    if(t==='i')Z*=.3+.7*(1-Math.max(0,uy)**1.5);else if(t==='c')Z*=.6+.4*(1-Math.max(0,uy));
+    if(w>0){let f=0;if(t==='i')f=-.25*(X/m)**2;else{for(const c of cs)f+=c[2]*Math.exp(-((X-c[0])**2+(Z-c[1])**2)/s2);if(t==='c')f+=.45*H*Math.exp(-((Z-.12*b)**2)/((.22*b)**2))*(1-Math.abs(X)/m)+.3*H*Math.exp(-(X*X)/((.2*m)**2))*smooth(0,-.8*b,Z); // cusp ridges + lingual ridge
+      if(t!=='c')f+=.45*H*Math.exp(-((Math.abs(X)-.78*m)**2)/((.16*m)**2))*smooth(.75*b,.45*b,Math.abs(Z))}
+      Y=Y*(1-w)+f*w}
+    p.setXYZ(i,X,Y,Z)}
+  g.computeVertexNormals();return g}
+function markMesh(){const im=new THREE.InstancedMesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffffff}),900);
+  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(900*3),3);im.count=0;im.frustumCulled=false;return im}
+OCC.cast=up=>{const g=new THREE.Group(),hold=new THREE.Group();g.add(hold);g.userData={hold,im:markMesh(),up};g.add(g.userData.im);OCC.fill(g,up);return g};
+OCC.fill=function(g,up){const hold=g.userData.hold;hold.traverse(o=>{if(o.geometry)o.geometry.dispose()});hold.clear();
+  const S=up?ARCH.u:ARCH.l,H=2.5*Math.tan(OCC.cusp*D),OB=OCC.oj*Math.tan(OCC.ig*D),list=[];
+  const pts=archCurve(up?u=>u<.15?OCC.oj+1-(OCC.oj+1-2.5)*u/.15:2.5:null);
+  const sEnd=S.w.reduce((a,b)=>a+b+.1,0),sC=S.w[0]+S.w[1]+S.w[2]/2;let s=0;
+  const base=horseshoe(up?3.45:3.2,up?1.6:1.5,up?4.5:4.2,up?2.4:2.3,up?4.5-(H+5)/10:4.35,up?MAT.baseU:MAT.baseL);base.position.set(0,up?(H+5)/10:-4.85,-.5);hold.add(base);
+  for(let k=0;k<7;k++){const w=S.w[k],t=ARCH.t[k],post=t==='m'||t==='p';s+=w/2;const q=atS(pts,s),u=clamp((s-sC)/(sEnd-sC),0,1);s+=w/2+.1;
+    const ys=-OCC.spee*4*u*(1-u)*(post||t==='c'?1:0),hc=up?H+OB*.8:H+.6,y=(up?(t==='i'?H-OB:H):(t==='i'?H:0))+ys;
+    for(const sd of[1,-1]){const sx=sd>0?-1:1,mx=sd>0?-q.tx:q.tx,mz=-q.tz,nx=sd>0?-q.tz:q.tz,nz=q.tx;
+      const tooth=new THREE.Group(),mesh=new THREE.Mesh(crownGeo(t,up,w,S.b[k],t==='c'?hc:H,S.h[k],sx),MAT.tooth);mesh.scale.set(.1,up?-.1:.1,.1);tooth.add(mesh);
+      const X=new THREE.Vector3(sx*mx,0,sx*mz),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(nx,0,nz);
+      tooth.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-(post?(t==='m'?1:.5):0)*OCC.wil*D));
+      tooth.position.set(q.x*sd/10,y/10,q.z/10);hold.add(tooth);tooth.updateMatrix();mesh.updateMatrix();
+      const cs=cuspSet(t,up,w/2,S.b[k]/2,t==='c'?hc:H),V=(a,b,c)=>new THREE.Vector3(a,b,c);let P;
+      if(post){const bc=cs.find(c=>c[1]>0),lc=cs.filter(c=>c[1]<0).sort((a,b)=>b[2]-a[2])[0];P={B:V(bc[0]*sx,bc[2],bc[1]),L:V(lc[0]*sx,lc[2],lc[1]),F:V(0,.15,0),MR:V(sx*.78*w/2,.45*H,0)}}
+      else if(t==='c')P={B:V(0,hc,.12*S.b[k]/2),L:V(0,hc*.35,-.35*S.b[k]/2)};else P={B:V(0,0,.12*S.b[k]/2),L:V(0,-1.8,-.3*S.b[k]/2)};
+      list.push({t,k,sd,num:(up?(sd>0?20:10):(sd>0?30:40))+k+1,x:q.x*sd,z:q.z,nx,nz,mx,mz,P,M:new THREE.Matrix4().multiplyMatrices(tooth.matrix,mesh.matrix),mesh,up:!!up});mesh.userData.tooth=list[list.length-1]}}
+  if(up){OCC.up=list;OCC.low.forEach(t=>t.opp=list.findIndex(u=>u.k===t.k&&u.sd===t.sd))}else OCC.low=list;
+  if(!up&&OCC.up.length)OCC.low.forEach(t=>t.opp=OCC.up.findIndex(u=>u.k===t.k&&u.sd===t.sd))};
+OCC.rebuild=()=>{if(OCC._rb)return;OCC._rb=requestAnimationFrame(()=>{OCC._rb=0;const G=A.G;if(!G)return;OCC.fill(G.castL,false);OCC.fill(G.castU,true);OCC.marks.L.length=OCC.marks.U.length=0;OCC.lastKey='';artApply();
+  const o=$('#o-ob');if(o)o.textContent=obTxt()})};
+const obTxt=()=>`Overjet ${OCC.oj} mm · Overbite ${(OCC.oj*Math.tan(OCC.ig*D)).toFixed(1)} mm · ${T(N('cusp height','ความสูง cusp'))} ${(2.5*Math.tan(OCC.cusp*D)).toFixed(1)} mm`;
+/* guidance resolution: condyles fix the posterior drop; the mandible closes until the steepest anterior/tooth/pin constraint stops it */
+OCC.solve=function(){const m=A.m,v=A.v,mv=A.mv,O=OCC,teeth=A.parts.max&&A.parts.mand?O.low:[],Tn=a=>Math.tan(a*D);
+  const ciE=v.ci-(A.tilt||0),f=Math.abs(mv.lat),sd=Math.sign(mv.lat),p=mv.pro,xw=sd>0?-55:sd<0?55:0,xnw=-xw;
+  let sh=0,ben=v.ben;if(m.ben&&m.ben.curve){const c=neoNow(f);ben=c.ben;sh=f?c.iss:0}else sh=f?f*Tn(ben)+v.iss*Math.min(1,f):0;
+  const phi=sd?f/(xnw-xw):0,shx=sd?Math.sign(xw)*sh:0,cp=Math.cos(phi),sp=Math.sin(phi);
+  const disp=(x,z)=>sd?[(x-xw)*cp-z*sp+xw-x+shx,(x-xw)*sp+z*cp-z+p]:[0,p];
+  const tc=Tn(ciE),dW=p*tc,dNW=(p+f)*tc,dC=x=>sd?dW+(dNW-dW)*(x-xw)/(xnw-xw):p*tc;
+  const OB=O.oj*Tn(O.ig),H=2.5*Tn(O.cusp),thC=O.scheme==='canine'?O.cg:O.cusp,thW=O.scheme==='canine'?O.cusp-O.wil*.25:O.cusp,thN=O.cusp+O.wil*.5,thM=O.cusp+3*O.spee;
+  const[px,pz]=disp(0,115),Lpin=v.pin+(Math.abs(px)+Math.abs(pz))*Tn(v.tbl);let kap=(Lpin-dC(0))/115,guide='pin';const rows=[];
+  for(const t of teeth){const Z=58+t.z,[dx,dz]=disp(t.x,Z),bl=dx*t.nx+dz*t.nz,md=dx*t.mx+dz*t.mz;let L,cap;
+    if(t.t==='i'){cap=OB;L=Math.max(bl,0)*Tn(O.ig)+Math.abs(md)*Tn(O.ig*.5)}
+    else if(t.t==='c'){cap=sd?OB*.9+.5:OB*.85;L=Math.max(bl,0)*Tn(sd?(Math.sign(t.x)===Math.sign(xw)?thC:0):O.ig*.9)}
+    else{cap=H;L=Math.abs(md)*Tn(thM)+(bl>0?bl*Tn(thW):-bl*Tn(thN))}
+    L=Math.hypot(dx,dz)<.01?0:Math.min(L,cap);const req=(L-dC(t.x))/Z;if(req>kap+1e-9){kap=req;guide=t.num}rows.push({t,dx,dz,bl,L,Z})}
+  if(mv.open>0&&Math.tan(mv.open*D)>kap){kap=Math.tan(mv.open*D);guide='open'}
+  const mov=f+p<.5?'c':sd?'lat':'p'; // first 0.5 mm counts as the centric slide
+  for(const r of rows){r.gap=dC(r.t.x)+kap*r.Z-r.L;r.on=r.gap<=.05;const post=r.t.t==='m'||r.t.t==='p';
+    r.cls=mov==='c'?'c':mov==='p'?'p':(Math.sign(r.t.x)===Math.sign(xw)?'w':'n');
+    r.bad=r.on&&post&&OCC.scheme!=='balanced'&&(r.cls==='p'||r.cls==='n'||(r.cls==='w'&&OCC.scheme==='canine'))}
+  return{ciE,f,sd,p,xw,xnw,phi,shx,sh,ben,dW,dNW,dC,kap,rows,mov,OB,H,guide,pinGap:dC(0)+kap*115-Lpin}};
+const push=(a,o)=>{if(a.length>=900)a.shift();a.push(o)};
+OCC.paint=function(R){const ML=OCC.marks.L,MU=OCC.marks.U;if(!OCC.trace){ML.length=0;MU.length=0}
+  const key=[A.mv.pro,A.mv.lat,A.mv.open].map(x=>x.toFixed(1)).join()+R.kap.toFixed(4);
+  if(R.rows.length&&(!OCC.trace||key!==OCC.lastKey)){OCC.lastKey=key;const at=(t,q)=>q.clone().applyMatrix4(t.M);
+    for(const r of R.rows){if(!r.on)continue;const t=r.t,u=OCC.up[t.opp];if(!u)continue;const c=COL[r.cls],s=r.bad?1.9:1,post=t.t==='m'||t.t==='p';
+      const lo=r.cls==='c'&&post?[t.P.B,t.P.F]:r.cls==='n'&&post?[t.P.B.clone().lerp(t.P.F,.5)]:[t.P.B];
+      const hi=r.cls==='c'?(post?[u.P.L,u.P.F]:[u.P.L]):!post?[u.P.L]:r.cls==='p'?[u.P.MR]:r.cls==='w'?[u.P.B.clone().lerp(u.P.F,.5)]:[u.P.L.clone().lerp(u.P.F,.5)];
+      for(const q of lo)push(ML,{p:at(t,q).add(new THREE.Vector3(0,.02,0)),c,s});
+      const off=new THREE.Vector3(r.dx/10,-.02,r.dz/10);for(const q of hi)push(MU,{p:at(u,q).add(off),c,s});
+      if(r.bad&&OCC.sweep)OCC.sweep.add(t.num)}}
+  const G=A.G,mt=new THREE.Matrix4(),col=new THREE.Color();
+  for(const[g,arr]of[[G.castL,ML],[G.castU,MU]]){const im=g.userData.im;im.count=arr.length;arr.forEach((q,i)=>{mt.makeScale(q.s,q.s,q.s).setPosition(q.p);im.setMatrixAt(i,mt);im.setColorAt(i,col.setHex(q.c))});im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true}
+  TI.update();const x=$('#occx'),y=$('#occs');if(x)x.textContent=OCC.explain(R);if(y)y.textContent=OCC.sum(R)};
+const nums=a=>[...new Set(a.map(r=>r.t.num))].sort().join(', ');
+OCC.sum=R=>{if(!R||!R.rows.length)return'';const on=R.rows.filter(r=>r.on),bad=on.filter(r=>r.bad);
+  return T(N('Contacts: ','จุดสบ: '))+(on.length?nums(on):'—')+' · '+T(N('Interferences: ','interference: '))+(bad.length?nums(bad):T(N('none','ไม่มี')))};
+OCC.explain=function(R){if(!R)return'';if(!R.rows.length)return T(N('Mount both casts to see contacts.','mount โมเดลทั้งสองก่อนจึงจะเห็นจุดสบ'));
+  const on=R.rows.filter(r=>r.on),bad=on.filter(r=>r.bad),post=r=>r.t.t==='m'||r.t.t==='p',minGap=f=>{const a=R.rows.filter(f);return a.length?Math.max(0,Math.min(...a.map(r=>r.gap))).toFixed(1):'—'};
+  const g=R.guide==='pin'?T(N('the incisal pin on the table','incisal pin บน table')):R.guide==='open'?T(N('the opening','การเปิดปาก')):String(R.guide),ci=R.ciE.toFixed(0);
+  if(R.mov==='c'){if(!on.length)return T(N(`No centric contacts: the incisal pin keeps the casts ${(R.rows[0].gap).toFixed(1)} mm apart (vertical dimension raised or articulator opened).`,`ไม่มีจุดสบที่ centric: incisal pin ยกให้โมเดลห่างกัน ${(R.rows[0].gap).toFixed(1)} มม. (ยกมิติแนวดิ่งหรือเปิด articulator อยู่)`));
+    return T(N(`Centric (MIP/CR): ${on.length} teeth contact (blue). Supporting cusps (upper lingual, lower buccal) seat in opposing fossae and marginal ridges.`,`Centric (MIP/CR): ฟันสบ ${on.length} ซี่ (สีน้ำเงิน) cusp รับแรง (lingual บน, buccal ล่าง) ลงใน fossa และ marginal ridge ของฟันคู่สบ`))}
+  if(R.mov==='p'){const gp=minGap(post),head=T(N(`Protrusive ${R.p.toFixed(1)} mm: condyles drop ${R.dC(0).toFixed(1)} mm (condylar guidance ${ci}° to the occlusal plane); guided by ${g}. Smallest posterior gap ${gp} mm. `,`Protrusive ${R.p.toFixed(1)} มม.: condyle ลดลง ${R.dC(0).toFixed(1)} มม. (condylar guidance ${ci}° เทียบ occlusal plane) นำทางโดย ${g} ช่องว่างฟันหลังน้อยสุด ${gp} มม. `));
+    if(OCC.scheme==='balanced')return head+T(N(on.some(post)?'Posterior contacts in protrusion give protrusive balance (wanted in complete dentures).':'No posterior contact: no protrusive balance. Deepen the compensating curve (Spee) or raise the cusp angle, or lower the incisal guidance.',on.some(post)?'มีจุดสบฟันหลังขณะยื่น = protrusive balance (ต้องการในฟันเทียมทั้งปาก)':'ไม่มีจุดสบฟันหลัง = ไม่มี protrusive balance ให้เพิ่ม compensating curve (Spee) หรือมุม cusp หรือลด incisal guidance'));
+    return head+T(bad.length?N(`Interference on ${nums(bad)}: posterior teeth hit before the incisors guide. Fix: steeper incisal or condylar guidance, flatter cusps, shallower curve of Spee.`,`interference ที่ ${nums(bad)}: ฟันหลังชนก่อนฟันหน้าจะนำ แก้โดยเพิ่ม incisal หรือ condylar guidance, ลดมุม cusp, ลด curve of Spee`):N('Posterior teeth separate (Christensen phenomenon): the condyles drop while the incisors guide.','ฟันหลังแยกจากกัน (Christensen phenomenon) เพราะ condyle ลดลงขณะที่ฟันหน้านำทาง'))}
+  const ws=R.sd>0?T(N('right','ขวา')):T(N('left','ซ้าย')),isW=r=>Math.sign(r.t.x)===Math.sign(R.xw),gw=minGap(r=>post(r)&&isW(r)),gn=minGap(r=>post(r)&&!isW(r));
+  const head=T(N(`${ws[0].toUpperCase()+ws.slice(1)} lateral: non-working condyle drops ${(R.dNW-R.dW).toFixed(1)} mm (guidance ${ci}°), side shift ${R.sh.toFixed(1)} mm (Bennett ${R.ben.toFixed(0)}°); guided by ${g}. Posterior gap: working ${gw} mm, non-working ${gn} mm. `,`เคลื่อนไปทาง${ws}: condyle ด้าน non-working ลด ${(R.dNW-R.dW).toFixed(1)} มม. (guidance ${ci}°) side shift ${R.sh.toFixed(1)} มม. (Bennett ${R.ben.toFixed(0)}°) นำทางโดย ${g} ช่องว่างฟันหลัง: working ${gw} มม., non-working ${gn} มม. `));
+  if(OCC.scheme==='balanced'){const nw=on.filter(r=>post(r)&&!isW(r));return head+T(nw.length?N('Balancing contacts present (magenta): bilateral balance stabilises the complete denture base.','มี balancing contact (ม่วง): bilateral balance ช่วยให้ฐานฟันเทียมไม่กระดก'):N('No balancing contact: the denture may tip. Increase the cusp angle or compensating curves, or reduce the condylar or canine guidance.','ไม่มี balancing contact ฟันเทียมอาจกระดก ให้เพิ่มมุม cusp หรือ compensating curve หรือลด condylar/canine guidance'))}
+  const bn=bad.filter(r=>!isW(r)),bw=bad.filter(isW);let t='';
+  if(bn.length)t+=T(N(`Non-working interference on ${nums(bn)}. Steeper condylar guidance, smaller Bennett/side shift, flatter cusps, a flatter curve of Wilson or steeper canine guidance would disclude. `,`non-working interference ที่ ${nums(bn)} แก้โดยเพิ่ม condylar guidance, ลด Bennett/side shift, ลดมุม cusp, ลด curve of Wilson หรือเพิ่ม canine guidance `));
+  if(bw.length)t+=T(N(`Working-side posterior contact on ${nums(bw)} in a canine-guided scheme: raise the canine guidance or flatten the cusps (in group function this contact is intended).`,`ฟันหลังด้าน working สบที่ ${nums(bw)} ทั้งที่ตั้งเป็น canine guidance ให้เพิ่ม canine guidance หรือลดมุม cusp (ถ้าเป็น group function ถือว่าปกติ)`));
+  return head+(t||T(OCCSCH()))};
+const OCCSCH=()=>OCC.scheme==='canine'?N('Canine guidance: only the working canine contacts; all posterior teeth disclude.','Canine guidance: สบเฉพาะเขี้ยวด้าน working ฟันหลังแยกทั้งหมด'):N('Group function: working-side canine and posterior buccal cusps share the guidance; the non-working side is free.','Group function: เขี้ยวและ buccal cusp ฟันหลังด้าน working ช่วยกันนำ ด้าน non-working ไม่สบ');
+async function paper(kind){if(!(A.parts.max&&A.parts.mand))return say(N('Mount both casts first.','mount โมเดลทั้งสองก่อน'),'bad');
+  if(kind!=='c'&&!A.m.cap.ecc)return say(N('This articulator only hinges.','articulator นี้เปิด-ปิดได้อย่างเดียว'),'bad');
+  OCC.trace=true;OCC.marks.L.length=OCC.marks.U.length=0;OCC.lastKey='';OCC.sweep=new Set();if(kind!=='c'&&locked())A.v.lock='open';
+  A.mv={open:0,pro:0,lat:0};artApply();
+  if(kind==='p'){await twv(A.mv,'pro',6,1300);await twv(A.mv,'pro',0,900)}else if(kind!=='c'){const s=kind==='r'?1:-1;await twv(A.mv,'lat',s*6,1300);await twv(A.mv,'lat',0,900)}
+  OCC.done[kind]=true;OCC.interf[kind]=[...OCC.sweep];OCC.sweep=null;OCC.trace=!!OCC.keep;
+  const n=OCC.interf[kind];say(n.length?N(`Interferences marked on ${n.join(', ')} (large dots). Read the explanation and adjust.`,`พบ interference ที่ ${n.join(', ')} (จุดใหญ่) อ่านคำอธิบายแล้วปรับค่า`):N('Marks recorded. No interferences in this movement.','บันทึกรอยแล้ว ไม่มี interference ในการเคลื่อนที่นี้'),n.length?'warn':'ok')}
+function occBox(){const O=OCC,B=A.busy,sl=(k,lab,min,max,step,unit)=>slider({id:'o-'+k,label:T(lab),val:O[k],unit,min,max,step,why:'',set:x=>{O[k]=x;OCC.rebuild()}});
+  const gi=GUIDE.on?curStep():99,lock=j=>B||(GUIDE.on&&j>gi&&gi>=0);
+  const leg=[['c',N('Centric','Centric')],['p',N('Protrusive','Protrusive')],['w',N('Working','Working')],['n',N('Non-working','Non-working')]].map(([k,l])=>h('span',{class:'lg'},h('i',{style:'background:#'+COL[k].toString(16).padStart(6,'0')}),T(l)));
+  return h('section',{class:'box',id:'c-occ'},h('h3',{},T(N('Occlusion & articulating paper','การสบฟันและกระดาษ articulating'))),
+    h('label',{class:'sel'},T(N('Occlusal scheme','รูปแบบการสบ')),h('select',{id:'o-scheme',disabled:B,onchange:e=>{O.scheme=e.target.value;OCC.lastKey='';artApply();artPanel()}},[['canine',N('Canine guidance','Canine guidance')],['group',N('Group function','Group function')],['balanced',N('Bilateral balanced (complete dentures)','Bilateral balanced (ฟันเทียมทั้งปาก)')]].map(([k,l])=>h('option',{value:k,selected:O.scheme===k},T(l))))),
+    sl('ig',N('Incisal guidance (anterior teeth)','Incisal guidance (ฟันหน้า)'),0,60,1,'°'),
+    O.scheme==='canine'?sl('cg',N('Canine guidance','Canine guidance'),10,70,1,'°'):null,
+    sl('cusp',N('Posterior cusp angle (0° = monoplane)','มุม cusp ฟันหลัง (0° = monoplane)'),0,35,1,'°'),
+    sl('spee',N('Curve of Spee depth','ความลึก curve of Spee'),0,4,.1,' mm'),
+    sl('wil',N('Curve of Wilson','Curve of Wilson'),0,20,1,'°'),
+    h('p',{class:'small mono',id:'o-ob'},obTxt()),
+    h('div',{class:'legend'},leg,h('span',{class:'lg'},h('i',{class:'big'}),T(N('Interference (large)','Interference (จุดใหญ่)')))),
+    h('div',{class:'row'},[['c',N('Paper: centric','กระดาษ: centric'),8],['p',N('Protrusive sweep','ทดสอบ protrusive'),9],['r',N('Right sweep','ทดสอบข้างขวา'),9],['l',N('Left sweep','ทดสอบข้างซ้าย'),9]].map(([k,l,j])=>h('button',{type:'button',id:'p-'+k,class:OCC.done[k]?'':'pri',disabled:lock(j),onclick:()=>run(()=>paper(k))},(OCC.done[k]?'✓ ':'')+T(l))),
+      h('button',{type:'button',disabled:B,onclick:()=>{OCC.marks.L.length=OCC.marks.U.length=0;OCC.lastKey='';artApply()}},T(N('Clear marks','ลบรอย')))),
+    h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!O.keep,onchange:e=>{O.keep=O.trace=e.target.checked;OCC.lastKey=''}}),T(N('Keep marks while moving (like real paper)','เก็บรอยไว้ขณะขยับ (เหมือนกระดาษจริง)'))),
+    h('p',{class:'small'},T(N('Simplified model: guidance angles and cusp inclines are averaged per tooth; use it to see cause and effect, not exact clinical values.','เป็นแบบจำลองอย่างง่าย มุมนำและความชันของ cusp เฉลี่ยต่อซี่ ใช้ดูเหตุและผล ไม่ใช่ค่าทางคลินิกจริง'))))}
+
+/* ---------- tooth inspector (isolated): click a tooth → FDI number, occlusal relationship, live contact ---------- */
+const TI={sel:null};
+const TNM={i:[N('central incisor','central incisor'),N('lateral incisor','lateral incisor')],c:[N('canine','canine')],p:[N('first premolar','first premolar'),N('second premolar','second premolar')],m:[N('first molar','first molar'),N('second molar','second molar')]};
+TI.find=()=>TI.sel&&(TI.sel.up?OCC.up:OCC.low).find(t=>t.num===TI.sel.num);
+TI.name=t=>`${t.num} · ${T(t.up?N('Maxillary','ฟันบน'):N('Mandibular','ฟันล่าง'))} ${T(t.sd>0?N('left','ซ้าย'):N('right','ขวา'))} ${T(TNM[t.t][{i:0,c:0,p:3,m:5}[t.t]?t.k-{i:0,c:0,p:3,m:5}[t.t]:t.k])}`;
+TI.rel=t=>{const o=t.up?OCC.low.find(x=>x.k===t.k&&x.sd===t.sd):OCC.up[t.opp],on=o?o.num:'—',up=t.up;
+  if(t.t==='m'||t.t==='p')return T(up?N(`Lingual cusps are supporting cusps: they occlude in the fossae and marginal ridges of ${on} and the tooth distal to it (one tooth to two teeth).`+(t.t==='m'&&t.k===5?` Mesiolingual cusp → central fossa of ${on}; mesiobuccal cusp over its buccal groove (Class I molar).`:''),`cusp ด้าน lingual เป็น supporting cusp สบใน fossa และ marginal ridge ของ ${on} กับซี่ที่อยู่ distal (หนึ่งซี่สบสองซี่)`+(t.t==='m'&&t.k===5?` mesiolingual cusp → central fossa ของ ${on} และ mesiobuccal cusp อยู่ตรง buccal groove (molar Class I)`:'')):
+    N(`Buccal cusps are supporting cusps: they occlude in the fossae and marginal ridges of ${on} and the tooth mesial to it (one tooth to two teeth).`+(t.t==='m'&&t.k===5?` Its buccal groove receives the mesiobuccal cusp of ${on} (Class I molar).`:''),`cusp ด้าน buccal เป็น supporting cusp สบใน fossa และ marginal ridge ของ ${on} กับซี่ที่อยู่ mesial (หนึ่งซี่สบสองซี่)`+(t.t==='m'&&t.k===5?` buccal groove รับ mesiobuccal cusp ของ ${on} (molar Class I)`:'')));
+  if(t.t==='c')return T(up?N(`Its lingual surface and cusp ridges guide the cusp tip of ${on} in working-side excursions (canine guidance).`,`ด้าน lingual และ cusp ridge นำทาง cusp tip ของ ${on} ตอนเคลื่อนไปด้าน working (canine guidance)`):N(`Cusp tip sits in the embrasure between the upper lateral incisor and canine, and slides along the lingual of ${on} in working excursions.`,`cusp tip อยู่ใน embrasure ระหว่าง lateral incisor บนกับเขี้ยวบน และเลื่อนไปตามด้าน lingual ของ ${on} ตอนเคลื่อนไปด้าน working`));
+  const ob=(OCC.oj*Math.tan(OCC.ig*D)).toFixed(1);
+  return T(up?N(`Overlaps ${on}: overjet ${OCC.oj} mm, overbite ${ob} mm. The lingual surface and cingulum guide protrusion (incisal guidance ${OCC.ig}°).`,`ทับซ้อน ${on}: overjet ${OCC.oj} มม., overbite ${ob} มม. ด้าน lingual และ cingulum นำทางตอน protrusion (incisal guidance ${OCC.ig}°)`):N(`Incisal edge meets the lingual surface of ${on} in centric and slides along it in protrusion.`,`incisal edge แตะด้าน lingual ของ ${on} ที่ centric และเลื่อนไปตามผิวนั้นตอน protrusion`))};
+TI.live=()=>{const t=TI.find(),R=OCC.R;if(!t)return'';if(!R||!R.rows.length)return T(N('Mount both casts to see live contacts.','mount โมเดลทั้งสองก่อนจึงจะเห็นจุดสบ'));
+  const r=t.up?R.rows.find(x=>x.t.opp===OCC.up.indexOf(t)):R.rows.find(x=>x.t===t);if(!r)return'';
+  const c=T({c:N('centric','centric'),p:N('protrusive','protrusive'),w:N('working','working'),n:N('non-working','non-working')}[r.cls]);
+  return r.on?T(N('Now: in contact','ตอนนี้: สบ'))+` (${c})`+(r.bad?' · interference':''):T(N('Now: gap ','ตอนนี้: ห่าง '))+r.gap.toFixed(2)+' mm'};
+TI.update=()=>{const t=TI.find();for(const x of[...OCC.low,...OCC.up])if(x.mesh){const want=x===t?MAT.toothSel:MAT.tooth;if(x.mesh.material!==want)x.mesh.material=want}
+  const e=$('#ti-now');if(e)e.textContent=TI.live()};
+TI.box=()=>{const t=TI.find();return h('section',{class:'box',id:'ti'},h('h3',{},T(N('Tooth inspector','ตรวจฟันรายซี่'))),
+  t?[h('b',{},TI.name(t)),h('p',{class:'small'},TI.rel(t)),h('p',{class:'small mono',id:'ti-now'},TI.live()),h('button',{type:'button',onclick:()=>TI.pick(null)},T(N('Clear selection','ยกเลิกการเลือก')))]:
+    h('p',{class:'small'},T(N('Click a tooth on the casts to see its FDI number, where its cusps occlude, and its live contact.','คลิกฟันบนโมเดลเพื่อดูเลขฟัน (FDI) ตำแหน่งที่ cusp สบ และจุดสบขณะนั้น'))))};
+TI.pick=rec=>{TI.sel=rec?{num:rec.num,up:rec.up}:null;TI.update();const b=$('#ti');if(b)b.replaceWith(TI.box())};
+TI.init=()=>{const c=$('#cv');let d=null;c.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY,t:performance.now()}});
+  c.addEventListener('pointerup',e=>{if(!d||mode!=='art'||!A.G)return;const ok=Math.hypot(e.clientX-d.x,e.clientY-d.y)<6&&performance.now()-d.t<500;d=null;if(!ok)return;
+    const r=c.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),GL.cam);
+    const hit=ray.intersectObjects([A.G.castL,A.G.castU].filter(g=>g.visible).map(g=>g.userData.hold),true).find(x=>x.object.userData.tooth);if(hit)TI.pick(hit.object.userData.tooth)})};
+
+/* ---------- facebow patient face (isolated): simple head with eyes, nose, ears, lips; see-through toggle ---------- */
+const FACE={xray:true,M:null};
+FACE.mats=()=>FACE.M||(FACE.M={skin:mat(0xe0ac8a,{metalness:0,roughness:.75}),lip:mat(0xc47468,{metalness:0,roughness:.6}),hair:mat(0x2b2220,{metalness:0,roughness:.9}),eye:mat(0xf7f5f0,{metalness:0,roughness:.3}),iris:mat(0x4a3424,{metalness:0,roughness:.4}),brow:mat(0x3a2a22,{metalness:0,roughness:.9})});
+FACE.opacity=()=>{for(const m of Object.values(FACE.mats())){m.transparent=FACE.xray;m.opacity=FACE.xray?.45:1;m.depthWrite=!FACE.xray;m.needsUpdate=true}};
+FACE.build=(head,P,L)=>{const M=FACE.mats(),E=(m,x,y,z,sx,sy,sz)=>{const o=sph(1,m,x,y,z);o.scale.set(sx,sy,sz);head.add(o);return o},cap=(f)=>new THREE.SphereGeometry(1,28,12,0,Math.PI*2,0,Math.PI*f);
+  E(M.skin,0,2.6,1.6,7.0,8.2,8.9);E(M.skin,0,-2.6,5.4,5.3,5.8,5.0);E(M.skin,0,-7.1,P.chin-2.3,3.5,2.3,2.7);   // cranium, midface, chin
+  for(const s of[-1,1]){E(M.skin,s*4.1,-.6,7.2,1.9,1.6,1.9);E(M.skin,s*4.6,-5.2,3.6,1.4,2.6,3.2)}           // cheekbones, jaw angles
+  head.add(cyl(3.6,7,M.skin,0,-11.5,1.2));const hair=new THREE.Mesh(cap(.45),M.hair);hair.scale.set(7.25,8.4,9.15);hair.position.set(0,2.75,1.4);hair.rotation.x=-.42;head.add(hair);
+  head.add(rod(new THREE.Vector3(0,2.5,10.3),new THREE.Vector3(0,.1,11.9),.45,M.skin));E(M.skin,0,-.1,11.7,.75,.65,.75);for(const s of[-1,1])E(M.skin,s*.75,-.5,11.1,.55,.45,.55); // nose
+  for(const s of[-1,1]){E(M.eye,s*2.5,1.95,9,.6,.6,.6);E(M.iris,s*2.5,1.95,9.55,.27,.27,.1);const lid=new THREE.Mesh(cap(.42),M.skin);lid.scale.setScalar(.66);lid.position.set(s*2.5,1.95,9);lid.rotation.x=.35;head.add(lid);
+    E(M.brow,s*2.5,3.05,9.65,1.15,.18,.3).rotation.z=-s*.12}
+  for(const[e,s]of[[L.eamR,-1],[L.eamL,1]]){const g=grp(),hx=mesh(new THREE.TorusGeometry(1,.28,10,28,Math.PI*1.6),M.skin),con=sph(.75,M.skin,0,-.1,0),lobe=sph(.45,M.skin,0,-1.45,0);
+    hx.scale.set(1,1.45,1);hx.rotation.z=-Math.PI*.3;con.scale.set(.9,1.3,.35);lobe.scale.set(.9,1,.5);g.add(hx,con,lobe);g.position.set(s*7.25,e.y+.3,-.3);g.rotation.y=s*Math.PI/2;head.add(g)} // ears at the EAM
+  E(M.lip,0,P.incY+.75,P.incZ+1.15,1.9,.42,.62);E(M.lip,0,P.incY-.95,P.chin+.7,1.8,.45,.6);   // lips, parted for the fork stem
+  FACE.opacity()};
+
+/* ---------- guided lab steps ---------- */
+const GUIDE={on:store.get('guide','0')==='1'};
+const STEPS=[
+ {m:'fb',d:()=>FB.seat,t:N('Facebow: seat the bite fork','Facebow: วาง bite fork')},
+ {m:'fb',d:()=>FB.post,t:N('Facebow: fit the posterior reference','Facebow: ใส่จุดอ้างอิงด้านหลัง')},
+ {m:'fb',d:()=>FB.lock.every(Boolean),t:N('Facebow: align and tighten the three screws in order','Facebow: จัดและขันน็อต 3 ตัวตามลำดับ')},
+ {m:'fb',d:()=>!!FB.rec,t:N('Facebow: check, remove the bow, transfer to the articulator','Facebow: ตรวจ ถอด bow แล้ว transfer ไป articulator')},
+ {m:'art',d:()=>A.rec.fb===true,t:N('Facebow transfer → mount the maxillary cast','Facebow transfer → mount โมเดลบน')},
+ {m:'art',d:()=>!!A.rec.cr,t:N('Centric relation record → mount the mandibular cast','Centric relation record → mount โมเดลล่าง')},
+ {m:'art',d:()=>!!A.rec.pro,t:N('Protrusive record → set the condylar guidance','Protrusive record → ตั้ง condylar guidance')},
+ {m:'art',d:()=>!!A.rec.lat||!A.m.cap.lat,t:N('Lateral records → Bennett (skipped if the path is fixed)','Lateral record → Bennett (ข้ามถ้าทางเดินตายตัว)')},
+ {m:'art',d:()=>!!OCC.done.c,t:N('Articulating paper: tap in centric','Articulating paper: เคาะที่ centric')},
+ {m:'art',d:()=>!!(OCC.done.p&&OCC.done.r&&OCC.done.l),t:N('Articulating paper: protrusive, right and left sweeps','Articulating paper: protrusive, ข้างขวา และข้างซ้าย')},
+ {m:'art',d:()=>!!(OCC.done.p&&OCC.done.r&&OCC.done.l)&&['p','r','l'].every(k=>OCC.interf[k]&&!OCC.interf[k].length),t:N('Remove interferences (adjust scheme, guidance or cusp angle), then sweep again until clean','กำจัด interference (ปรับรูปแบบการสบ guidance หรือมุม cusp) แล้วทดสอบใหม่จนไม่มี')}];
+const curStep=()=>STEPS.findIndex(s=>!s.d());
+/* ---------- overlay UI (isolated): guided "next step" dock, details card, subtle part highlight ---------- */
+const GD={open:store.get('gd','1')==='1'};GD.set=o=>{GD.open=o;store.set('gd',o?'1':'0');guideBanner()};
+GD.tgt=[()=>['#b-seat'],()=>['#b-post'],()=>{const j=Math.max(0,FB.lock.indexOf(0));return['#sc'+j,'f'+j]},()=>['#b-verify'],()=>['#r-fb','plate'],()=>['#r-cr','plate'],()=>['#r-pro','ci'],()=>['#r-lat','ben'],()=>['#p-c'],()=>{const k=['p','r','l'].find(x=>!OCC.done[x])||'p';return['#p-'+k,'cond']},()=>['#c-occ']];
+GD.locate=i=>{const s=STEPS[i];if(s.m!==mode)show(s.m);$('#app').classList.remove('wide');chrome();
+  requestAnimationFrame(()=>{const[sel,part]=GD.tgt[i](),e=$(sel);if(e){e.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});e.classList.remove('pulse');void e.offsetWidth;e.classList.add('pulse');setTimeout(()=>e.classList.remove('pulse'),2000);if(!e.disabled&&e.focus)e.focus({preventScroll:true})}if(part)HL.part(part,2000)})};
+function guideBanner(){const d=$('#gdock');if(!d)return null;if(!GUIDE.on){d.hidden=true;return null}d.hidden=false;const i=curStep();d.classList.toggle('mini',!GD.open);
+  if(!GD.open){d.replaceChildren(h('button',{type:'button',class:'dpill',onclick:()=>GD.set(true)},'▶ '+T(N('Next step','ขั้นต่อไป'))+' '+(i<0?'✓':`${i+1}/${STEPS.length}`)));return null}
+  d.replaceChildren(h('div',{class:'dh'},h('span',{},'▶ '+T(N('Look here · next step','ดูตรงนี้ · ขั้นต่อไป'))),h('span',{class:'mono'},i<0?'✓':`${i+1}/${STEPS.length}`,h('button',{type:'button',class:'dhide',onclick:()=>GD.set(false)},T(N('Hide','ซ่อน'))))),
+    h('div',{class:'db'},i<0?[h('b',{},T(N('Guided lab complete','ฝึกครบทุกขั้นตอนแล้ว'))),h('span',{class:'small'},T(N('Switch to Free explore to experiment.','สลับเป็น Free explore เพื่อทดลองต่อ')))]:
+      [h('b',{},T(STEPS[i].t)),h('div',{class:'prog'},STEPS.map((x,j)=>h('i',{class:x.d()?'done':j===i?'cur':''}))),h('button',{type:'button',class:'pri',onclick:()=>GD.locate(i)},'⌖ '+T(N('Locate','ไปที่จุดนี้')))]));return null}
+const DC={open:store.get('dc',innerWidth<1200?'0':'1')==='1'};
+DC.set=o=>{DC.open=o;store.set('dc',o?'1':'0');DC.render()};
+DC.render=()=>{const d=$('#dcard');if(!d||mode==='home')return;
+  if(!DC.open){d.className='pill';d.replaceChildren(h('button',{type:'button',onclick:()=>DC.set(true)},'ⓘ '+T(N('Details','รายละเอียด'))));return}
+  const m=A.m,body=mode==='art'?[A.sel?h('section',{class:'box'},h('h3',{},T(N('Selected part','ชิ้นส่วนที่เลือก'))),h('b',{},A.sel.t),h('p',{class:'small'},A.sel.body),
+      OWN.edit?h('div',{},['en','th'].map(l=>h('label',{class:'sel'},l==='en'?'English':'ไทย',h('textarea',{onchange:e=>{const k=m.id+'.'+A.sel.id,o=CFG.info[k]=CFG.info[k]||{en:'',th:''};o[l]=e.target.value;OWN.dirty=true;rerender()}},(CFG.info[m.id+'.'+A.sel.id]||{})[l]||'')))):null):null,
+    TI.box(),h('section',{class:'box'},h('h3',{},T(N('Why this happens','ทำไมจึงเป็นแบบนี้'))),h('p',{class:'log',id:'occx'},OCC.explain(OCC.R)),h('p',{class:'small',id:'occs'},OCC.sum(OCC.R)))]:
+    [h('p',{id:'flog',class:'log '+(FB.msg?.k||'')},T(FB.msg?.t)),h('p',{class:'small'},T(N('Planes: blue = Frankfort horizontal (porion–orbitale) · orange = facebow reference plane · green = occlusal plane.','ระนาบ: น้ำเงิน = Frankfort horizontal (porion–orbitale) · ส้ม = reference plane ของ facebow · เขียว = occlusal plane')))];
+  d.className='dcard';d.replaceChildren(h('div',{class:'ch'},h('b',{},T(N('Details','รายละเอียด'))),h('button',{type:'button',onclick:()=>DC.set(false),'aria-label':T(N('Hide details','ซ่อนรายละเอียด'))},'◀ '+T(N('Hide','ซ่อน')))),h('div',{class:'cb'},body))};
+const HL={list:[],t0:0,mat:null};
+HL.clear=()=>{for(const s of HL.list)if(s.parent)s.parent.remove(s);HL.list=[]};
+HL.on=(objs,dur)=>{HL.clear();HL.dur=dur||4000;HL.mat=HL.mat||new THREE.MeshBasicMaterial({color:0x2dd4bf,transparent:true,opacity:.25,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending});const ms=[];
+  for(const o of objs)if(o)o.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&!m.userData.hl)ms.push(m)});
+  for(const m of ms){const s=new THREE.Mesh(m.geometry,HL.mat);s.userData.hl=1;s.scale.setScalar(1.12);m.add(s);HL.list.push(s)}HL.t0=performance.now()};
+HL.tick=t=>{if(!HL.list.length)return;if(t-HL.t0>HL.dur)return HL.clear();HL.mat.opacity=.14+.14*(.5+.5*Math.sin(t/260))};
+HL.part=(k,dur)=>{if(mode==='fb'){const G=FB.G,s=G&&scr()[+String(k).slice(1)];if(s)HL.on({p:[G.k1],L:[G.k2,G.rodM],c:[G.k3,G.clamp]}[s.k],dur);return}
+  const G=A.G;if(!G)return;const gs=G.guides||[];HL.on({ci:gs.flatMap(g=>[g.tilt,g.kc]),ben:gs.flatMap(g=>[g.kb,g.wall]),iss:gs.map(g=>g.wall),tbl:[G.tbl],pin:[G.pin,G.pinK],lock:A.m.pinLow?gs.map(g=>g.lk):[G.lockK],cond:G.cond,plate:[G.plateU,G.plateL],pro:G.cond,lat:G.cond,open:G.cond}[k]||[],dur)};
+HL.init=()=>document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith('s-'))HL.part(id.slice(2));else if(/^f\d$/.test(id))HL.part(id)});
+
+
+/* ---------- articulator data (classification per lecture; SAM NEO per manufacturer manual) ---------- */
+const PT={ci:38,ben:9,iss:.6}; // illustrative patient used by the record buttons
+const NEO_CURVE={ben:[[0,59],[.5,59],[3,20],[10,12.5]],iss:[[0,0],[.5,.83],[3,1.09],[10,2.22]]};
+const CLS={
+  I:{en:'Class I · Non-adjustable, plain line / hinge. Simple holding instrument; accepts a single static registration; vertical (hinge) motion only.',th:'Class I · ปรับไม่ได้ (plain line / hinge) ใช้ยึดโมเดลอย่างเดียว รับ static registration ได้ครั้งเดียว ขยับได้แค่เปิด-ปิด (hinge)'},
+  II:{en:'Class II · Permits horizontal as well as vertical motion but does not orient the motion to the TMJ via facebow transfer.',th:'Class II · ขยับได้ทั้งแนวราบและแนวดิ่ง แต่ไม่ได้อ้างอิงการเคลื่อนที่กับ TMJ ผ่าน facebow transfer'},
+  III:{en:'Class III · Simulates condylar pathways by averages or mechanical equivalents for all or part of the motion; casts oriented to the joints via facebow transfer; arcon or non-arcon.',th:'Class III · จำลองทางเดิน condyle ด้วยค่าเฉลี่ยหรือกลไกแทน (บางส่วนหรือทั้งหมด) วางโมเดลสัมพันธ์กับข้อต่อด้วย facebow transfer มีทั้งแบบ arcon และ non-arcon'},
+  IV:{en:'Class IV · Accepts 3D dynamic registrations; casts oriented to the joints and mandibular movements simulated.',th:'Class IV · รับ registration แบบ 3 มิติที่บันทึกการเคลื่อนที่จริง วางโมเดลสัมพันธ์กับข้อต่อและจำลองการเคลื่อนขากรรไกรล่าง'}};
+const SUB={
+  'II-A':{en:'Eccentric motion based on averages; no facebow transfer.',th:'เคลื่อนที่ eccentric ตามค่าเฉลี่ย ไม่รับ facebow transfer'},
+  'II-B':{en:'Eccentric motion based on an arbitrary theory of motion; no facebow transfer.',th:'เคลื่อนที่ eccentric ตามทฤษฎีการเคลื่อนที่ ไม่รับ facebow transfer'},
+  'II-C':{en:'Eccentric motion based on engraved records from the patient; no facebow transfer.',th:'เคลื่อนที่ eccentric ตาม engraved record จากผู้ป่วย ไม่รับ facebow transfer'},
+  'III-A':{en:'Accepts facebow transfer and a protrusive interocclusal record (non-arcon type).',th:'รับ facebow transfer และ protrusive interocclusal record (แบบ non-arcon)'},
+  'III-B':{en:'Accepts facebow transfer, protrusive and some lateral interocclusal records (arcon type).',th:'รับ facebow transfer, protrusive และ lateral record บางส่วน (แบบ arcon)'},
+  'IV-A':{en:'Condylar path determined by engraved registrations produced by the patient.',th:'ทางเดิน condyle ได้จาก engraved registration ที่ผู้ป่วยสร้างเอง'},
+  'IV-B':{en:'Condylar pathways can be selectively angled and customised.',th:'ตั้งมุมและปรับแต่งทางเดิน condyle ได้ทีละส่วน'},
+  'III-?':{en:'Not listed in the lecture. Accepts a facebow and a protrusive record; lateral path fixed in the housing; arcon.',th:'ไม่มีใน lecture รับ facebow และ protrusive record ได้ แต่ lateral path ตายตัวในตัวเครื่อง เป็นแบบ arcon'}};
+const FIX=v=>({fixed:v}),ADJ=(a,b,d)=>({min:a,max:b,def:d});
+const MODELS=[
+ {id:'neo',name:'SAM NEO',ours:1,cls:'III',sub:'III-?',arcon:true,col:0xcfd5da,post:0x24272b,house:'yellow',kind:'arcon',pinLow:1,
+  cap:{fb:1,pro:1,lat:0,ecc:1,lock:3,detach:1,curve:1,bonwill:1},ci:ADJ(15,65,35),ben:{curve:1},tbl:{acc:[0,80],def:0},pin:[-6,11],fbs:['axq'],
+  notes:[N('Arcon: condylar balls on the lower member, condylar housings on the upper member. The incisal pin is on the lower member and the incisal table on the upper member.','Arcon: condylar ball อยู่ที่ lower member, condylar housing อยู่ที่ upper member ส่วน incisal pin อยู่ที่ lower member และ incisal table อยู่ที่ upper member'),
+   N('Condylar pathway inclination is adjustable from 15° to 65°: loosen the thumb screw at the rear of the upper member. Average 35° to Frankfort horizontal; 20° recommended for complete dentures.','ปรับ condylar pathway inclination ได้ 15°–65° โดยคลายน็อตด้านหลัง upper member ค่าเฉลี่ย 35° เทียบ Frankfort horizontal และแนะนำ 20° สำหรับฟันเทียมทั้งปาก'),
+   N('Condylar path curvature is fixed (curvature insert 1, white). The mediotrusion (Bennett) path is built into the housing and cannot be set individually.','ความโค้งของ condylar path ตายตัว (curvature insert 1 สีขาว) ส่วน mediotrusion (Bennett) path อยู่ใน housing ปรับเองไม่ได้'),
+   N('Centric lock: a spring-loaded bolt and lock screw on each side. Both must be open to move the articulator. With the screw loosened, the pressure spring pulls the condyle back to centric.','Centric lock: มี spring-loaded bolt และ lock screw ข้างละอัน ต้องเปิดทั้งสองข้างจึงขยับได้ ถ้าคลาย screw สปริงจะดึง condyle กลับ centric (จำลองแรงกล้ามเนื้อ)'),
+   N('Incisal pin SE: the zero mark is the starting position; raise up to 11 mm, lower up to 6 mm. Raising the occlusion 2.5 mm needs +5 mm at the pin (about 2×).','Incisal pin SE: ขีด 0 คือจุดเริ่ม ยกได้ 11 มม. ลดได้ 6 มม. ถ้าจะยก occlusion 2.5 มม. ต้องยก pin 5 มม. (ประมาณ 2 เท่า)'),
+   N('Flat incisal table as standard. The adjustable incisal table is an accessory (up to 80°, rotation 0–60°).','incisal table มาตรฐานเป็นแบบแบน ส่วนแบบปรับมุมได้เป็นอุปกรณ์เสริม (ถึง 80° หมุนได้ 0–60°)'),
+   N('Intercondylar distance 110 mm, height 121 mm, mounting plates offset 15 mm distally. Screw-type, MPS magnetic or Axiosplit plates.','ระยะระหว่าง condyle 110 มม. ความสูง 121 มม. mounting plate เยื้องไปด้านหลัง 15 มม. ใช้ได้ทั้งแบบน็อต, MPS แม่เหล็ก หรือ Axiosplit'),
+   N('Facebow: SAM Axioquick with the transfer stand. Without a facebow: Bonwill triangle mounting with a rubber band, or the occlusal plane indicator.','Facebow: SAM Axioquick ใช้กับ transfer stand ถ้าไม่ใช้ facebow ใช้ Bonwill triangle (ยางรัด) หรือ occlusal plane indicator')],
+  flags:[N('Its subdivision is not in the lecture: it accepts a facebow and a protrusive record like III-A, but it is arcon and its lateral path is fixed. Ask your instructor.','subdivision ไม่มีใน lecture: รับ facebow และ protrusive record เหมือน III-A แต่เป็น arcon และ lateral path ตายตัว ควรถามอาจารย์')]},
+ {id:'plain',name:'Plain-line hinge (Gariot type, 1805)',cls:'I',sub:'I',arcon:null,col:0x8b9196,kind:'hinge',cap:{fb:0,pro:0,lat:0,ecc:0,lock:0,detach:0},ci:null,ben:null,tbl:null,
+  notes:[N('Hinge opening only: no protrusive or lateral movement.','เปิด-ปิดได้อย่างเดียว ไม่มี protrusive หรือ lateral'),N('No facebow: the hinge-to-cast distance is arbitrary.','ไม่มี facebow ระยะจาก hinge ถึงโมเดลเป็นค่าสุ่ม')]},
+ {id:'mate',name:'Hanau-Mate / Hanau Ulti-Mate',cls:'II',sub:'II-A',arcon:null,col:0x7eb2d4,kind:'arcon',cap:{fb:0,pro:0,lat:0,ecc:1,lock:1,detach:1},ci:FIX(30),ben:FIX(15),tbl:FIX(10),
+  notes:[N('Fixed protrusive angle 30° and built-in average Bennett angle 15° (manufacturer).','มุม protrusive ตายตัว 30° และ Bennett angle เฉลี่ย 15° (ผู้ผลิต)'),N('Rihani: non-adjustable · Rahn AO: Class II type 3 (average) · GPT-9: Class II, non-adjustable.','Rihani: non-adjustable · Rahn AO: Class II type 3 (average) · GPT-9: Class II, non-adjustable'),N('Removable upper member (Hanau-Mate).','ถอด upper member ได้ (Hanau-Mate)')],
+  flags:[N('The manufacturer says Hanau-Mate accepts the Springbow and Ulti-Mate uses it indirectly only, but Class II is defined as no facebow transfer.','ผู้ผลิตบอกว่า Hanau-Mate ใช้ Springbow ได้ และ Ulti-Mate ใช้ได้แบบ indirect เท่านั้น แต่นิยาม Class II คือไม่รับ facebow')]},
+ {id:'monson',name:'Monson maxillomandibular articulator (1918)',cls:'II',sub:'II-B',arcon:null,col:0x9a8f7c,kind:'non',cap:{fb:0,pro:0,lat:0,ecc:1,lock:0,detach:0},ci:FIX(30),ben:FIX(15),tbl:null,
+  notes:[N('Movement follows Monson’s spherical theory of occlusion, not the patient.','การเคลื่อนที่ตามทฤษฎีทรงกลมของ Monson ไม่ใช่ของผู้ป่วย'),N('Angles shown here are placeholders for the theoretical path.','มุมที่แสดงเป็นค่าแทนทางเดินตามทฤษฎีเท่านั้น')]},
+ {id:'house',name:'House articulator (1927)',cls:'II',sub:'II-C',arcon:null,col:0xa39a8a,kind:'non',cap:{fb:0,pro:0,lat:'engraved',ecc:1,lock:0,detach:0},ci:ADJ(0,60),ben:ADJ(0,30),tbl:null,
+  notes:[N('Eccentric paths come from intraoral engraved records (no facebow).','ทางเดิน eccentric มาจาก engraved record ในปาก (ไม่มี facebow)')]},
+ {id:'h2',name:'Hanau H2 / 96H2',cls:'III',sub:'III-A',arcon:false,col:0x2b2f34,kind:'non',cap:{fb:1,pro:1,lat:0,ecc:1,lock:1,detach:0},ci:ADJ(0,75,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),hanau:1,fbs:['spring'],
+  notes:[N('96H2: protrusive (condylar) angle 0–75°, progressive side shift 0–30° (manufacturer).','96H2: มุม protrusive 0–75°, progressive side shift 0–30° (ผู้ผลิต)'),N('Condylar guidance on the lower member; condylar element on the upper member.','condylar guidance อยู่ที่ lower member, condylar element อยู่ที่ upper member'),
+   N('No lateral record: lateral condylar inclination from Hanau’s formula L = H/8 + 12. Lecture teaching setting: condyle 30°, Bennett 15°.','ไม่รับ lateral record ใช้สูตร Hanau L = H/8 + 12 แทน ค่าที่สอนใน lecture: condyle 30°, Bennett 15°'),
+   N('Interprosthodontic workshop: Class III-A · Rihani: semi-adjustable · Rahn AO: Class II type 3 (average) · GPT-9: Class III, non-arcon. Same subdivision: Hanau Model H, Dentatus.','Interprosthodontic workshop: Class III-A · Rihani: semi-adjustable · Rahn AO: Class II type 3 · GPT-9: Class III, non-arcon และกลุ่มเดียวกัน: Hanau Model H, Dentatus')]},
+ {id:'widevue',name:'Hanau Wide-Vue / Modular',cls:'III',sub:'III-B',arcon:true,col:0x26292d,kind:'arcon',cap:{fb:1,pro:1,lat:1,ecc:1,lock:1,detach:1,iss:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),fbs:['spring','axq'],
+  notes:[N('Modular versions: 190 adjustable Bennett with orbital indicator, 192 programmed fossae, 194 radial shift with orbital indicator (lecture slide).','รุ่น Modular: 190 ปรับ Bennett ได้ + orbital indicator, 192 programmed fossae, 194 radial shift + orbital indicator'),N('Interprosthodontic workshop: Class III-B · Rihani: semi-adjustable · GPT-9: Class III, arcon.','Interprosthodontic workshop: Class III-B · Rihani: semi-adjustable · GPT-9: Class III, arcon')],
+  flags:[N('Immediate side shift is only on some Modular versions.','immediate side shift มีเฉพาะบางรุ่นของ Modular')]},
+ {id:'wm8500',name:'Whip Mix Model 8500 (also 2000 / 4000 series)',cls:'III',sub:'III-B',arcon:true,col:0xb9c1c7,kind:'arcon',cap:{fb:1,pro:1,lat:1,ecc:1,lock:1,detach:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),fbs:['axq'],
+  notes:[N('Mounted with the Whip Mix QuickMount earbow (anterior reference: nasion relator, nasion − 23 mm).','ใช้คู่กับ Whip Mix QuickMount earbow (anterior reference: nasion relator, nasion − 23 มม.)'),N('Interprosthodontic workshop: Class III-B · Rihani: semi-adjustable · Rahn AO: Class II type 3 (average) · GPT-9: Class III, arcon.','Interprosthodontic workshop: Class III-B · Rihani: semi-adjustable · Rahn AO: Class II type 3 · GPT-9: Class III, arcon')]},
+ {id:'denar',name:'Denar Mark II / Mark 320',cls:'III',sub:'III-B',arcon:true,col:0xc8ced3,kind:'arcon',cap:{fb:1,pro:1,lat:1,ecc:1,lock:1,detach:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),fbs:['axq'],
+  notes:[N('Used with the Denar Slidematic facebow and reference plane locator (43 mm from the incisal edge).','ใช้กับ Denar Slidematic facebow และ reference plane locator (43 มม. จาก incisal edge)')]},
+ {id:'artex',name:'Amann Girrbach Artex CR',cls:'III',sub:'III-B',arcon:true,col:0x3b6fb6,kind:'arcon',cap:{fb:1,pro:1,lat:1,ecc:1,lock:1,detach:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),fbs:['axq'],
+  notes:[N('Lecture: Class III-B (arcon). Bio-Art A7 Plus is on the same slide.','lecture: Class III-B (arcon) และ Bio-Art A7 Plus อยู่ใน slide เดียวกัน')]},
+ {id:'sam3',name:'SAM 3 (also SAM 2P)',cls:'III',sub:'III-B',arcon:true,col:0xd9dee2,post:0x24272b,house:'yellow',kind:'arcon',pinLow:1,cap:{fb:1,pro:1,lat:1,ecc:1,lock:1,detach:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),fbs:['axq'],
+  notes:[N('Lecture slide: Interprosthodontic workshop Class III-B · Rihani: semi-adjustable · Rahn AO: Class II type 3 (average) · GPT-9: Class III, arcon.','slide: Interprosthodontic workshop Class III-B · Rihani: semi-adjustable · Rahn AO: Class II type 3 · GPT-9: Class III, arcon')]},
+ {id:'d5a',name:'Denar D5A',cls:'IV',sub:'IV-B',arcon:true,col:0xd5dadf,kind:'arcon',cap:{fb:1,pro:1,lat:'dyn',ecc:1,lock:1,detach:1,iss:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),
+  notes:[N('Manufacturer: protrusive 0–60°, immediate side shift 0–4 mm, progressive side shift 0–30°, rear wall 30° back, top wall 30° up/down, intercondylar 90–150 mm.','ผู้ผลิต: protrusive 0–60°, immediate side shift 0–4 มม., progressive side shift 0–30°, rear wall 30°, top wall ±30°, intercondylar 90–150 มม.'),N('Programmed from pantograph tracings (or Cadiax). Rihani: fully adjustable · Rahn AO: Class I · GPT-9: Class IV.','ตั้งค่าจาก pantograph (หรือ Cadiax) · Rihani: fully adjustable · Rahn AO: Class I · GPT-9: Class IV')],
+  flags:[N('The lecture lists D5A as Class IV-A on its product slide and as IV-B on another. Shown here as IV-B.','lecture ใส่ D5A เป็น Class IV-A ในสไลด์หนึ่ง และ IV-B อีกสไลด์ ที่นี่แสดงเป็น IV-B')]},
+ {id:'tmj',name:'TMJ articulator (stereographic records)',cls:'IV',sub:'IV-A',arcon:true,col:0x9fa86f,kind:'arcon',cap:{fb:1,pro:1,lat:'dyn',ecc:1,lock:0,detach:1,iss:1},ci:ADJ(0,60,30),ben:ADJ(0,30,15),tbl:ADJ(0,45,10),
+  notes:[N('The patient chews into soft acrylic blocks (stereographic record); the engraved paths become custom fossae.','ผู้ป่วยเคี้ยวลงบนบล็อก acrylic อ่อน (stereographic record) แล้วทางที่เกิดขึ้นกลายเป็น custom fossae')]}
+];
+const subTxt=m=>m.sub.includes('-')?m.sub.split('-')[1]:'';
+/* recommended (default) value per model + setting; owner can override in CFG.rec */
+function recOf(m,k){const o=CFG.rec[m.id];if(o&&o[k]!=null)return +o[k];
+  if(k==='ci')return m.ci?(m.ci.fixed??m.ci.def??30):0;if(k==='ben')return m.ben?(m.ben.fixed??m.ben.def??15):0;
+  if(k==='tbl')return m.tbl?(m.tbl.fixed??m.tbl.def??0):0;return 0}
+function recNote(m){const o=CFG.rec[m.id];if(o&&o.note)return T(o.note);
+  return m.id==='neo'?T(N('Manual: average 35° to FH; 20° recommended for complete dentures.','คู่มือ: ค่าเฉลี่ย 35° เทียบ FH และแนะนำ 20° สำหรับฟันเทียมทั้งปาก')):
+    m.hanau?T(N('Lecture: Hanau teaching setting condyle 30°, Bennett 15°.','lecture: Hanau ตั้ง condyle 30°, Bennett 15°')):T(N('Teaching default, not a patient value.','ค่าเริ่มต้นสำหรับฝึก ไม่ใช่ค่าของผู้ป่วย'))}
+
+/* ---------- articulator simulator ---------- */
+const A={m:MODELS[0],v:{},mv:{open:0,pro:0,lat:0},parts:{},rec:{},tilt:0,cant:0,busy:false,msg:null,sel:null};
+function artReset(m){Object.assign(A,{m,busy:false,sel:null,tilt:0,cant:0,mv:{open:0,pro:0,lat:0},
+  v:{ci:recOf(m,'ci'),ben:recOf(m,'ben'),iss:0,tbl:recOf(m,'tbl'),pin:0,lock:m.cap.lock?'locked':'open'},
+  parts:{max:false,mand:false,plates:true,jig:false,upper:true},rec:{fb:false,cr:false,pro:false,lat:false},
+  occ:(OCC.marks.L.length=OCC.marks.U.length=0,OCC.done={},OCC.interf={},OCC.lastKey=''),
+  msg:{t:N('Records in order: maxillary cast (facebow), mandibular cast (centric relation), then eccentric records.','ทำ record ตามลำดับ: โมเดลบน (facebow) → โมเดลล่าง (centric relation) → eccentric record'),k:''}})}
+const locked=()=>A.v.lock==='locked';
+function neoNow(f){return{ben:lerp(NEO_CURVE.ben,f),iss:lerp(NEO_CURVE.iss,f)}}
+
+function buildArt(){
+  const m=A.m,S=new THREE.Scene(),col=mat(m.col,{metalness:.55,roughness:.35}),pc=m.post?mat(m.post,{metalness:.3,roughness:.5}):col,hc=m.house==='yellow'?MAT.yellow:col,G={};GL.lights(S);
+  const low=grp(box(14,1,3.2,col,0,.5,0),box(3.2,1,13,col,0,.5,6.3),box(5,.6,2.4,col,0,.3,12.2));S.add(low);G.low=low;
+  for(const x of[-5.5,5.5])low.add(cyl(.55,9.3,pc,x,5.1,0));
+  G.plateL=cyl(2.8,.3,MAT.plate,0,1.3,5.8);low.add(G.plateL);
+  G.up=new THREE.Group();G.up.position.set(0,10,0);S.add(G.up);
+  G.yaw=new THREE.Group();G.roll=new THREE.Group();G.off=new THREE.Group();G.opn=new THREE.Group();
+  G.up.add(G.yaw);G.yaw.add(G.roll);G.roll.add(G.off);G.off.add(G.opn);const O=G.opn;
+  O.add(box(14,1,2.4,col,0,1.6,0),box(3.2,1,13.2,col,0,1.6,6.3),box(1.4,1.2,1.4,col,0,1.6,11.5));
+  G.plateU=cyl(2.8,.3,MAT.plate,0,.95,5.8);O.add(G.plateU);
+  if(m.pinLow){ // SAM: incisal pin on the lower member, incisal table under the upper member at the condylar-centre plane
+    G.tbl=grp(cyl(1.4,.3,MAT.yellow,0,0,0),box(.5,.08,2.6,MAT.dark,0,-.16,0));G.tbl.position.set(0,.15,11.5);O.add(G.tbl,box(.6,1,.6,col,0,.9,11.5));
+    G.pin=grp(cyl(.2,9,MAT.dark,0,5.5,0),cyl(.3,.3,MAT.steel,0,9.85,0));G.pin.position.set(0,0,11.5);low.add(G.pin,cyl(.5,.8,pc,0,1.4,11.5));
+    G.pinK=knob(.38,MAT.steel);G.pinK.rotation.z=Math.PI/2;G.pinK.position.set(.75,2,11.5);low.add(G.pinK);
+  }else{
+    G.tbl=grp(cyl(1.4,.3,MAT.brass,0,0,0),box(.5,.08,2.6,MAT.dark,0,.16,0));G.tbl.position.set(0,1.45,11.5);low.add(G.tbl,cyl(.45,.5,col,0,1.15,11.5));
+    G.pin=grp(cyl(.2,11,MAT.steel,0,-2.9,0),cyl(.32,.4,MAT.steel,0,-8.2,0));G.pin.position.set(0,0,11.5);O.add(G.pin);
+    G.pinK=knob(.38,MAT.dark);G.pinK.rotation.z=Math.PI/2;G.pinK.position.set(.95,1.6,11.5);O.add(G.pinK);
+  }
+  G.lockK=knob(.45,MAT.dark);G.lockK.rotation.x=Math.PI/2;G.lockK.position.set(0,1.6,-1.45);G.lockRing=cyl(.6,.08,MAT.red,0,1.6,-1.25);G.lockRing.rotation.x=Math.PI/2;
+  G.guides=[];G.cond=[];
+  for(const x of[-5.5,5.5]){const s=Math.sign(x);
+    if(m.kind==='hinge'){const hc2=cyl(.5,1.6,MAT.steel,x,0,0);hc2.rotation.z=Math.PI/2;O.add(hc2);low.add(box(1.2,1.8,1.4,col,x,9.6,0));G.cond.push(hc2);continue}
+    if(m.kind==='arcon'){ // condyle on lower member, fossa (guidance) on upper member
+      const c=sph(.7,MAT.steel,x,10,0);low.add(c);G.cond.push(c);
+      const hs=grp(box(.25,2.2,3.2,hc,s*1.05,.2,0),box(2,.5,3.2,hc,0,1.1,0));hs.position.set(x,0,0);O.add(hs);
+      const tilt=grp(box(1.8,.22,3,MAT.dark,0,.82,.2));hs.add(tilt);
+      const wall=grp(box(.2,1.5,2.8,MAT.dark,-s*.85,0,.2));hs.add(wall);
+      const kc=knob(.42,MAT.steel);kc.rotation.z=Math.PI/2;kc.position.set(s*1.45,.2,0);hs.add(kc);
+      const kb=knob(.34,MAT.dark);kb.position.set(0,1.55,.6);hs.add(kb);
+      const lk=knob(.25,MAT.steel);lk.rotation.x=Math.PI/2;lk.position.set(0,-.4,-1.75);if(m.cap.lock&&m.pinLow)hs.add(lk);
+      G.guides.push({x,s,hs,tilt,wall,kc,kb,lk});
+    }else{ // non-arcon: condylar element on upper member, guidance housing on lower member post
+      const c=sph(.62,MAT.steel,x,0,0);O.add(c,rod(new THREE.Vector3(x*.75,0,0),new THREE.Vector3(x,0,0),.22,MAT.steel));G.cond.push(c);
+      const post=new THREE.Group();post.position.set(x,10,0);low.add(post);
+      const tilt=grp(cyl(1.45,.35,MAT.brass,s*.55,0,0),box(.4,.5,2.9,MAT.dark,s*.75,.68,0),box(.4,.5,2.9,MAT.dark,s*.75,-.68,0));tilt.children[0].rotation.z=Math.PI/2;post.add(tilt);
+      const kc=knob(.36,MAT.dark);kc.rotation.z=Math.PI/2;kc.position.set(s*1.0,0,0);post.add(kc);
+      const kb=knob(.3,MAT.dark);kb.position.set(0,-1.7,.7);post.add(kb);
+      G.guides.push({x,s,post,tilt,kc,kb});
+    }}
+  if(m.cap.lock&&!m.pinLow)O.add(G.lockK,G.lockRing);
+  G.lowPiv=new THREE.Group();G.lowPiv.position.set(0,6.3,5.8);low.add(G.lowPiv);G.castL=OCC.cast(false);G.lowPiv.add(G.castL);
+  G.upPiv=new THREE.Group();G.upPiv.position.set(0,-3.7,5.8);O.add(G.upPiv);G.castU=OCC.cast(true);G.upPiv.add(G.castU);
+  G.wax=box(6.4,.3,7.6,MAT.wax,0,.15,.4);G.lowPiv.add(G.wax);
+  G.jig=grp(cyl(.3,5.5,MAT.steel,0,3.75,12.8),rod(new THREE.Vector3(0,6.3,12.8),new THREE.Vector3(0,6.3,9.6),.16,MAT.steel),horseshoe(3.1,2.1,4.1,3.1,.18,MAT.wax));
+  G.jig.children[2].position.set(0,6.25,5.8);low.add(G.jig);
+  G.band=grp(rod(new THREE.Vector3(-5.5,6.3,0),new THREE.Vector3(0,6.3,11.5),.06,MAT.amber),rod(new THREE.Vector3(5.5,6.3,0),new THREE.Vector3(0,6.3,11.5),.06,MAT.amber),rod(new THREE.Vector3(-5.5,6.3,0),new THREE.Vector3(5.5,6.3,0),.06,MAT.amber));low.add(G.band);
+  A.G=G;GL.use(S,{th:.75,ph:1.15,r:44,t:new THREE.Vector3(0,6,5)});
+  let n=0;const H=(o,l,id)=>GL.addHs(o,l,T(INFO[id][0]),{n:++n,on:()=>artInfo(id)});
+  const g0=G.guides[0];
+  if(g0){H(g0.kc,new THREE.Vector3(),'ci');H(g0.kb,new THREE.Vector3(),'ben');if(g0.lk&&m.cap.lock&&m.pinLow)H(g0.lk,new THREE.Vector3(),'lock')}
+  H(G.cond[1],new THREE.Vector3(0,.8,0),'cond');
+  if(m.cap.lock&&!m.pinLow)H(G.lockK,new THREE.Vector3(),'lock');
+  H(G.pinK,new THREE.Vector3(),'pin');H(G.tbl,new THREE.Vector3(0,m.pinLow?-.3:.3,0),'tbl');
+  H(G.plateU,new THREE.Vector3(2.8,0,0),'plate');H(G.plateL,new THREE.Vector3(2.8,0,0),'plate');
+  H(O,new THREE.Vector3(-6,2.2,0),'upper');
+  GL.addHs(G.cond[0],new THREE.Vector3(0,-1.2,0),T(N('Patient right','ขวาผู้ป่วย')),{tag:true});GL.addHs(G.cond[1],new THREE.Vector3(0,-1.2,0),T(N('Patient left','ซ้ายผู้ป่วย')),{tag:true});
+  artApply();
+}
+const INFO={
+  ci:[N('Condylar guidance','Condylar guidance'),N('Horizontal condylar inclination: the angle of the condylar path to the reference plane. Set from a protrusive record on Class III and IV. Steeper guidance allows taller posterior cusps.','มุมเอียงของ condylar path เทียบกับ reference plane ตั้งจาก protrusive record (Class III, IV) ยิ่งชันยิ่งทำ cusp ฟันหลังสูงได้มากขึ้น'),'ci'],
+  ben:[N('Bennett / mediotrusion','Bennett / mediotrusion'),N('Angle between the sagittal plane and the path of the non-working condyle seen from above. Set from lateral records (Class III-B, IV) or Hanau’s formula on the H2. Fixed in the housing on the SAM NEO.','มุมระหว่าง sagittal plane กับทางเดินของ condyle ด้าน non-working เมื่อมองจากด้านบน ตั้งจาก lateral record (Class III-B, IV) หรือสูตร Hanau บน H2 ส่วน SAM NEO ตายตัวใน housing'),'ben'],
+  cond:[N('Condylar element','Condylar element'),null,null],
+  lock:[N('Centric lock','Centric lock'),N('Holds the condyles in centric (hinge) position. Keep it locked while mounting casts; release it to test protrusive and lateral movements.','ล็อก condyle ไว้ที่ centric (hinge) ล็อกไว้ตอน mount โมเดล และปลดล็อกเมื่อจะทดสอบ protrusive หรือ lateral'),'lock'],
+  pin:[N('Incisal pin','Incisal pin'),N('Rests on the incisal guide table and keeps the occlusal vertical dimension. Lengthening it opens the articulator around the hinge axis.','วางบน incisal table และคุมมิติแนวดิ่งของการสบฟัน (OVD) ถ้ายืด pin ออก articulator จะเปิดรอบ hinge axis'),'pin'],
+  tbl:[N('Incisal guide table','Incisal guide table'),N('The pin rests on it; it keeps the vertical dimension and shapes anterior guidance. Mechanical (adjustable angle) or custom (acrylic moulded from the anterior teeth).','pin วางบน table นี้ ใช้คุมมิติแนวดิ่งและกำหนด anterior guidance มีแบบกลไก (ปรับมุมได้) และแบบ custom (ปั้น acrylic ตามฟันหน้า)'),'tbl'],
+  plate:[N('Mounting plates','Mounting plates'),N('Removable plates that hold the mounting stone. Use Parts to remove or attach them.','แผ่นที่ยึดปูน mount ถอดใส่ได้ ใช้ส่วน Parts เพื่อถอดหรือใส่'),'plates'],
+  upper:[N('Upper member','Upper member'),null,'upper']};
+function infoText(id){const o=CFG.info[A.m.id+'.'+id];return o?T(o):null}
+function artInfo(id){HL.part(id);const m=A.m,[t,txt,ctl]=INFO[id];let body=T(txt);
+  if(id==='cond')body=T(m.kind==='hinge'?N('Simple hinge: no condylar path.','hinge ธรรมดา ไม่มี condylar path'):m.arcon===false?N('Non-arcon: condylar element (ball) on the upper member, guidance slot on the lower member. The condylar inclination is measured to the lower member, so it changes as the articulator opens.','Non-arcon: ลูก condyle อยู่ที่ upper member และร่อง guidance อยู่ที่ lower member มุม condyle วัดเทียบ lower member จึงเปลี่ยนเมื่อเปิด articulator'):N('Arcon (ARticulator + CONdyle): condyles on the lower member, fossae (guidance) on the upper member, as in the skull. The condylar inclination stays constant to the maxillary occlusal plane when the articulator opens.','Arcon (ARticulator + CONdyle): condyle อยู่ที่ lower member และ fossa (guidance) อยู่ที่ upper member เหมือนกะโหลกจริง มุม condyle เทียบกับ occlusal plane บนคงที่แม้เปิด articulator'));
+  if(id==='upper')body=T(m.cap.detach?N('This upper member can be lifted off for waxing and seating casts (Parts).','ถอด upper member ออกได้เพื่อแว็กซ์หรือวางโมเดล (ส่วน Parts)'):N('Not designed to lift off in this simulation.','ในโปรแกรมนี้ไม่ได้ทำให้ถอดได้'));
+  if(m.id==='neo'&&id==='lock')body=T(N('Spring-loaded bolt and lock screw on each side. Locked: hinge only. Spring: the pressure spring pulls the condyle back to centric after each movement, like jaw muscles. Open: free sliding. Both sides must be open to move.','มี spring-loaded bolt และ lock screw ข้างละอัน Locked: เปิด-ปิดได้อย่างเดียว Spring: สปริงดึง condyle กลับ centric หลังขยับ (เหมือนแรงกล้ามเนื้อ) Open: เลื่อนได้อิสระ ต้องเปิดทั้งสองข้างจึงขยับได้'));
+  if(m.id==='neo'&&id==='pin')body=T(N('Incisal pin SE sits on the lower member. Zero mark = start; raise up to 11 mm, lower up to 6 mm. Raising the occlusion 2.5 mm needs about +5 mm at the pin.','Incisal pin SE อยู่ที่ lower member ขีด 0 คือจุดเริ่ม ยกได้ 11 มม. ลดได้ 6 มม. ยก occlusion 2.5 มม. ต้องยก pin ประมาณ 5 มม.'));
+  body=infoText(id)||body;
+  A.sel={id,t:T(t),body,ctl};artPanel();if(ctl){const e=document.getElementById('c-'+ctl);if(e){e.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}}}
+
+function artApply(){
+  const G=A.G,m=A.m,v=A.v,mv=A.mv;if(!G)return;
+  const ci=v.ci*D;let ben=v.ben*D,shift=0;const f=Math.abs(mv.lat);
+  if(m.ben&&m.ben.curve){const c=neoNow(f);ben=c.ben*D;shift=c.iss}else shift=f*Math.tan(ben)+(f?v.iss:0);
+  for(const g of G.guides){
+    if(m.kind==='arcon'){g.tilt.rotation.x=ci;g.wall.rotation.y=g.s*(m.ben&&m.ben.curve?20*D:ben);g.wall.position.x=-g.s*v.iss*.15}
+    else{g.tilt.rotation.x=ci;g.post.rotation.y=-g.s*ben}
+    g.kc.rotation.x=ci*3;g.kb.rotation.y=ben*4;if(g.lk)g.lk.children[0].material=locked()?MAT.red:A.v.lock==='spring'?MAT.amber:MAT.green}
+  G.tbl.rotation.x=(m.pinLow?1:-1)*v.tbl*D;
+  G.lockRing.material=locked()?MAT.red:v.lock==='spring'?MAT.amber:MAT.green;G.lockK.rotation.y=locked()?0:Math.PI;
+  if(m.pinLow){G.pin.position.y=v.pin/10;G.pinK.position.y=2+v.pin/10}else G.pin.position.y=-v.pin/10;
+  G.pinK.rotation.x=v.pin;
+  // pose from the guidance engine (true scale): upper member moves opposite to the mandible
+  const R=OCC.R=OCC.solve(),tl=(A.tilt||0)*D,uy=(R.sd?R.dW:R.dC(0))/10,uz=-R.p/10;
+  G.up.position.set(-R.shx/10,10+uy*Math.cos(tl)-uz*Math.sin(tl),uy*Math.sin(tl)+uz*Math.cos(tl));
+  G.yaw.position.set(R.sd?R.xw/10:0,0,0);G.off.position.set(R.sd?-R.xw/10:0,0,0);G.yaw.rotation.y=R.phi;
+  G.roll.rotation.z=R.sd?Math.atan((R.dNW-R.dW)/(R.xnw-R.xw)):0;G.opn.rotation.x=-Math.atan(R.kap);
+  G.castU.visible=A.parts.max;G.castL.visible=A.parts.mand;G.plateU.visible=G.plateL.visible=A.parts.plates;
+  G.jig.visible=A.parts.jig;G.wax.visible=!!A.parts.wax;G.opn.visible=A.parts.upper;G.band.visible=!!A.parts.band;
+  G.upPiv.rotation.set(A.tilt*D,0,A.cant*D);G.lowPiv.rotation.set(A.tilt*D,0,A.cant*D);
+  OCC.paint(R);const r=$('#readout');if(r)r.textContent=readout();
+}
+function readout(){const m=A.m,f=Math.abs(A.mv.lat);if(!(m.ben&&m.ben.curve&&f))return T(N('Mandible relative to maxilla at true scale; see the occlusion panel for contacts.','ขากรรไกรล่างเทียบบนตามขนาดจริง ดูจุดสบที่ส่วน Occlusion'));const c=neoNow(f);
+  return T(N(`Non-working condyle ${f.toFixed(1)} mm: Bennett ≈ ${c.ben.toFixed(1)}°, side shift ≈ ${c.iss.toFixed(2)} mm (manufacturer curve).`,`condyle ด้าน non-working เคลื่อน ${f.toFixed(1)} มม.: Bennett ≈ ${c.ben.toFixed(1)}°, side shift ≈ ${c.iss.toFixed(2)} มม. (ตามกราฟผู้ผลิต)`))}
+const can=()=>{const m=A.m,c=m.cap,why=!c.ecc?T(N('Class '+m.cls+': hinge only','Class '+m.cls+': เปิด-ปิดได้อย่างเดียว')):locked()?T(N('Release the centric lock first','ปลด centric lock ก่อน')):'';return{pro:why,lat:why}};
+function say(t,k=''){A.msg={t,k};const e=$('#alog');if(e){e.textContent=T(t);e.className='log '+k}}
+async function run(fn){if(A.busy)return;A.busy=true;artPanel();try{await fn()}finally{A.busy=false;artPanel()}}
+const twv=(o,k,to,ms=700)=>{const fr=o[k];return GL.tween(ms,e=>{o[k]=fr+(to-fr)*e;artApply()})};
+const FBCOMPAT=(m,fb)=>!fb||!m.fbs||m.fbs.includes(fb)||fb==='facia'||fb==='kin';
+
+const REC={
+  async fb(){const m=A.m,fbr=FB.rec;
+    if(!m.cap.fb){A.parts.max=true;A.tilt=0;A.cant=0;artApply();A.rec.fb='arb';
+      return say(N(`Class ${m.cls} does not accept a facebow transfer. Maxillary cast mounted arbitrarily (occlusal plane parallel to the base). The cast-to-hinge relationship is not the patient’s.`,`Class ${m.cls} ไม่รับ facebow transfer จึง mount โมเดลบนแบบสุ่ม (occlusal plane ขนานฐาน) ความสัมพันธ์โมเดลกับ hinge จึงไม่ใช่ของผู้ป่วย`),'warn')}
+    if(fbr&&!FBCOMPAT(m,fbr.type))return say(N(`Your record is from the ${T(FBT[fbr.type].name)}. It does not fit the ${m.name}. ${T(FBT[fbr.type].compat)}`,`record นี้มาจาก ${T(FBT[fbr.type].name)} ซึ่งใช้กับ ${m.name} ไม่ได้ ${T(FBT[fbr.type].compat)}`),'bad');
+    A.parts.jig=true;A.parts.upper=true;A.parts.band=false;A.tilt=fbr?fbr.occRel:10;A.cant=fbr?fbr.cant:0;artApply();
+    say(N('Indirect transfer: transfer fork assembly seated on the transfer stand. Lowering the maxillary cast into the bite registration…','Indirect transfer: วาง transfer fork assembly บน transfer stand แล้ววางโมเดลบนลงในรอยกัด…'));
+    const c=A.G.castU;A.parts.max=true;artApply();await GL.tween(1100,e=>{c.position.y=6*(1-e)});
+    await new Promise(r=>setTimeout(r,reduce?50:500));A.parts.jig=false;artApply();A.rec.fb=true;
+    say(fbr?N(`Maxillary cast mounted from your facebow record: occlusal plane ${fbr.occRel.toFixed(1)}° to the reference plane${fbr.cant?`, cant ${fbr.cant.toFixed(1)}° from ear asymmetry`:''}.`,`mount โมเดลบนจาก facebow record ของคุณ: occlusal plane ทำมุม ${fbr.occRel.toFixed(1)}° กับ reference plane${fbr.cant?` และเอียง ${fbr.cant.toFixed(1)}° จากหูไม่เท่ากัน`:''}`):
+      N('Maxillary cast mounted (sample record: occlusal plane 10° to the reference plane). Fit a facebow in the Facebow simulator to use your own record.','mount โมเดลบนแล้ว (record ตัวอย่าง: occlusal plane 10° กับ reference plane) ลองใส่ facebow ในโหมด Facebow เพื่อใช้ record ของคุณเอง'),'ok')},
+  async bonwill(){A.parts.band=true;A.tilt=0;A.cant=0;A.parts.max=true;artApply();const c=A.G.castU;await GL.tween(900,e=>{c.position.y=6*(1-e)});A.rec.fb='arb';
+    say(N('Average mounting without a facebow: rubber band in the post grooves and the pin zero mark forms the Bonwill triangle (110 mm sides; incisal point about 9.5 cm from the back). Align the cusp tips to the band plane.','mount แบบค่าเฉลี่ยโดยไม่ใช้ facebow: ยางรัดที่ร่องเสาและขีด 0 ของ pin เป็น Bonwill triangle (ด้านละ 110 มม. จุด incisal ห่างด้านหลังประมาณ 9.5 ซม.) จัดยอด cusp ให้อยู่ระนาบเดียวกับยาง'),'warn')},
+  async cr(){if(!A.parts.max)return say(N('Mount the maxillary cast first.','mount โมเดลบนก่อน'),'bad');
+    A.v.lock=A.m.cap.lock?'locked':'open';A.mv={open:0,pro:0,lat:0};A.parts.wax=true;A.parts.mand=true;artApply();
+    say(N('Centric relation record (wax) seated on the maxillary cast. Articulator inverted, mandibular cast placed in the record and attached to the lower plate…','วาง centric relation record (wax) บนโมเดลบน คว่ำ articulator แล้ววางโมเดลล่างลงในรอยกัดและยึดกับ plate ล่าง…'));
+    const c=A.G.castL;await GL.tween(1100,e=>{c.position.y=-6*(1-e)});A.parts.wax=false;A.parts.band=false;A.rec.cr=true;artApply();
+    say(N('Mandibular cast mounted in centric relation with the centric lock engaged.','mount โมเดลล่างที่ centric relation โดยล็อก centric ไว้'),'ok')},
+  async pro(){const m=A.m;if(!m.cap.pro)return say(N(`Class ${m.cls}${subTxt(m)?'-'+subTxt(m):''} does not accept a protrusive record.`,`Class ${m.cls}${subTxt(m)?'-'+subTxt(m):''} ไม่รับ protrusive record`),'bad');
+    if(!A.rec.cr)return say(N('Mount both casts before applying eccentric records.','mount ให้ครบทั้งสองโมเดลก่อนทำ eccentric record'),'bad');
+    const lo=m.ci.min,target=clamp(PT.ci,lo,m.ci.max);
+    A.v.lock='open';A.v.ci=lo;artApply();say(N('Protrusive record seated. Guidance loosened, upper member moved into the protrusive position…','วาง protrusive record คลาย guidance แล้วเลื่อนเข้าตำแหน่ง protrusive…'));
+    A.parts.wax=true;await twv(A.mv,'pro',5);await twv(A.v,'ci',target,1100);A.parts.wax=false;await twv(A.mv,'pro',0);
+    A.rec.pro=true;let t=N(`Condylar guidance set to ${target}° from the protrusive record.`,`ตั้ง condylar guidance เป็น ${target}° จาก protrusive record`);
+    if(m.hanau){const L=target/8+12;A.v.ben=Math.round(L);t={en:t.en+` Hanau’s formula: L = ${target}/8 + 12 = ${L.toFixed(1)}°, set as the lateral condylar inclination.`,th:t.th+` สูตร Hanau: L = ${target}/8 + 12 = ${L.toFixed(1)}° ตั้งเป็น lateral condylar inclination`}}
+    if(m.id==='neo'){A.v.lock='spring';t={en:t.en+' The NEO has no Bennett setting: the mediotrusion curve is fixed.',th:t.th+' NEO ไม่มีการตั้ง Bennett เพราะ mediotrusion curve ตายตัว'}}
+    artApply();say(t,'ok')},
+  async lat(){const m=A.m,c=m.cap;
+    if(!c.lat)return say(m.hanau?N('Class III-A does not accept lateral records. Hanau’s formula was applied with the protrusive record.','Class III-A ไม่รับ lateral record ใช้สูตร Hanau แทน (คำนวณพร้อม protrusive record)'):m.id==='neo'?N('The SAM NEO mediotrusion path is fixed in the housing, so a lateral record can only check the movement, not set it.','mediotrusion path ของ SAM NEO ตายตัวใน housing lateral record จึงใช้ตรวจการเคลื่อนที่ได้อย่างเดียว ตั้งค่าไม่ได้'):N(`Class ${m.cls} does not accept lateral records.`,`Class ${m.cls} ไม่รับ lateral record`),'bad');
+    if(!A.rec.cr)return say(N('Mount both casts before applying eccentric records.','mount ให้ครบทั้งสองโมเดลก่อนทำ eccentric record'),'bad');
+    A.v.lock='open';artApply();say(N('Lateral records: right then left lateral positions…','lateral record: ขวาแล้วซ้าย…'));
+    for(const side of[1,-1]){await twv(A.mv,'lat',side*5,800);if(side===1){await twv(A.v,'ben',PT.ben,700);if(c.iss)await twv(A.v,'iss',PT.iss,500)}await twv(A.mv,'lat',0,700)}
+    A.rec.lat=true;say(N(`Bennett angle / progressive side shift set to ${PT.ben}°${c.iss?`, immediate side shift ${PT.iss} mm`:''}.`,`ตั้ง Bennett angle / progressive side shift เป็น ${PT.ben}°${c.iss?` และ immediate side shift ${PT.iss} มม.`:''}`),'ok')}
+};
+const MOVE={
+  async open(){await twv(A.mv,'open',22,900);await twv(A.mv,'open',0,900)},
+  async pro(){A.mv.open=0;await twv(A.mv,'pro',6,900);await twv(A.mv,'pro',0,900)},
+  async lat(s){A.mv.open=0;await twv(A.mv,'lat',s*6,900);await twv(A.mv,'lat',0,900)}};
+const springBack=k=>{if(A.v.lock==='spring'&&A.mv[k])run(()=>twv(A.mv,k,0,500))};
+
+function slider(o){ // {id,label,val,unit,min,max,step,why,set,rec,recKey,onchange}
+  const dec=o.step<1?1:0,fmt=x=>(+x).toFixed(dec)+o.unit,out=h('output',{for:'s-'+o.id},fmt(o.val)),dis=!!o.why;
+  const inp=h('input',{type:'range',id:'s-'+o.id,min:o.min,max:o.max,step:o.step,value:o.val,disabled:dis||A.busy,oninput:e=>{out.textContent=fmt(e.target.value);o.set(+e.target.value)},onchange:o.onchange});
+  let rec=null;
+  if(o.rec!=null){rec=h('span',{class:'rec'},T(N('Recommended','ค่าแนะนำ'))+': '+fmt(o.rec),
+    h('button',{type:'button',disabled:dis||A.busy,onclick:()=>{o.set(o.rec);inp.value=o.rec;out.textContent=fmt(o.rec)}},T(N('Set to recommended','ตั้งเป็นค่าแนะนำ'))),
+    OWN.edit?h('label',{},T(N('Edit','แก้'))+' ',h('input',{type:'number',step:o.step,min:o.min,max:o.max,value:o.rec,'aria-label':T(N('Recommended value','ค่าแนะนำ')),onchange:e=>{const m=A.m;(CFG.rec[m.id]=CFG.rec[m.id]||{})[o.recKey]=+e.target.value;OWN.dirty=true;artPanel()}})):null)}
+  return h('div',{class:'ctl'+(dis?' off':''),id:'c-'+o.id},h('label',{for:'s-'+o.id},o.label),out,inp,o.why?h('span',{class:'why'},o.why):null,rec)}
+
+function ownerBox(){if(!OWN.can)return null;
+  return h('section',{class:'owner'},h('h3',{},T(N('Owner editing','โหมดแก้ไข (เฉพาะเจ้าของ)'))),
+    h('label',{class:'chk'},h('input',{type:'checkbox',checked:OWN.edit,onchange:e=>{OWN.edit=e.target.checked;rerender()}}),T(N('Edit recommended values and descriptions','แก้ค่าแนะนำและคำอธิบาย'))),
+    OWN.edit?h('p',{class:'small'},T(N('Only you see this. Other viewers see the saved values.','เห็นเฉพาะคุณ คนอื่นจะเห็นค่าที่บันทึกแล้ว'))):null,
+    OWN.edit?h('div',{class:'row'},h('button',{type:'button',class:'pri',disabled:!OWN.dirty,onclick:saveCfg},T(N('Save and publish','บันทึกและเผยแพร่'))),h('span',{class:'small',role:'status'},OWN.msg)):null)}
+function rerender(){if(mode==='art')artPanel();else if(mode==='fb')fbPanel()}
+
+function artPanel(){
+  const P=$('#panel'),sc=P.scrollTop,m=A.m,v=A.v,c=can(),cap=m.cap,B=A.busy;
+  const fixedWhy=r=>T(N('Fixed at '+r.fixed+'° (mean value)','ตายตัวที่ '+r.fixed+'° (ค่าเฉลี่ย)')),noWhy=T(N('Not available on this model','รุ่นนี้ไม่มี'));
+  const opt=MODELS.map(x=>h('option',{value:x.id,selected:x===m},(x.ours?'★ ':'')+`Class ${x.cls}${subTxt(x)&&subTxt(x)!=='?'?'-'+subTxt(x):''} · ${x.name}`+(x.ours?' — '+T(N('model we use','รุ่นที่เราใช้')):'')));
+  const badge=m.arcon===true?h('span',{class:'badge arc'},'ARCON'):m.arcon===false?h('span',{class:'badge non'},'NON-ARCON'):h('span',{class:'badge'},m.kind==='hinge'?'HINGE':T(N('ARCON / NON-ARCON: NOT CLASSIFIED','ARCON / NON-ARCON: ไม่ได้ระบุ')));
+  const gi=GUIDE.on?curStep():-1,gStep={fb:4,cr:5,pro:6,lat:7,bonwill:4};const recRow=(k,label,fn)=>{const s=A.rec[k],gl=GUIDE.on&&gi>=0&&gStep[k]>gi;return[h('span',{class:'st '+(s?'ok':'')},s?(s==='arb'?T(N('AVERAGE','ค่าเฉลี่ย')):T(N('DONE','เสร็จ'))):'—'),h('button',{type:'button',id:'r-'+k,disabled:B||gl,onclick:()=>run(fn||REC[k])},label)]};
+  const chk=(k,label,dis)=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:A.parts[k],disabled:dis||B,onchange:e=>{A.parts[k]=e.target.checked;artApply()}}),label);
+  const fbNames=(m.fbs||[]).map(k=>T(FBT[k].name)).join(', ');
+  const ciS=m.ci?(m.ci.fixed!=null?{why:fixedWhy(m.ci),min:m.ci.fixed,max:m.ci.fixed}:{why:'',min:m.ci.min,max:m.ci.max}):{why:noWhy,min:0,max:1};
+  const bS=m.ben?(m.ben.curve?{why:T(N('Fixed mediotrusion curve in the housing (see readout while moving)','mediotrusion curve ตายตัวใน housing (ดูค่าขณะขยับ)')),min:0,max:60}:m.ben.fixed!=null?{why:fixedWhy(m.ben),min:m.ben.fixed,max:m.ben.fixed}:{why:'',min:m.ben.min,max:m.ben.max}):{why:noWhy,min:0,max:1};
+  const tS=!m.tbl?{why:T(N('Flat pin rest only','มีแค่ที่วาง pin แบบแบน')),min:0,max:1}:m.tbl.fixed!=null?{why:T(N('Fixed','ตายตัว')),min:m.tbl.fixed,max:m.tbl.fixed}:m.tbl.acc?{why:'',min:m.tbl.acc[0],max:m.tbl.acc[1]}:{why:'',min:m.tbl.min,max:m.tbl.max};
+  const pr=m.pin||[-3,6];
+  const lockCtl=cap.lock?h('div',{class:'ctl',id:'c-lock'},h('label',{},T(INFO.lock[0])),h('output',{},T({locked:N('LOCKED','ล็อก'),spring:N('SPRING','SPRING'),open:N('OPEN','ปลด')}[v.lock])),
+    h('div',{class:'row',style:'grid-column:1/-1'},(cap.lock===3?['locked','spring','open']:['locked','open']).map(s=>h('button',{type:'button',class:v.lock===s?'pri':'',disabled:B,'aria-pressed':v.lock===s,onclick:()=>{v.lock=s;if(s==='locked')A.mv.pro=A.mv.lat=0;artApply();artPanel()}},
+      T({locked:N('Locked','ล็อก'),spring:N('Spring (returns to centric)','Spring (กลับ centric เอง)'),open:N('Open','ปลด')}[s]))))):null;
+  P.replaceChildren(
+    guideBanner(),
+    h('label',{class:'sel'},T(N('Articulator model','รุ่น articulator')),h('select',{id:'model',disabled:B,onchange:e=>{artReset(MODELS.find(x=>x.id===e.target.value));buildArt();artPanel()}},opt)),
+    h('section',{class:'box'+(m.ours?' ours':'')},h('h4',{},m.name),
+      h('div',{class:'badges'},m.ours?h('span',{class:'badge ours'},T(N('Model we use','รุ่นที่เราใช้'))):null,h('span',{class:'badge'},'CLASS '+m.cls+(subTxt(m)?' · SUBDIVISION '+subTxt(m):'')),badge),
+      h('p',{class:'small'},T(CLS[m.cls])),SUB[m.sub]?h('p',{class:'small'},h('b',{},T(N('Subdivision: ','Subdivision: '))),T(SUB[m.sub])):null,
+      h('ul',{class:'notes'},m.notes.map(t=>h('li',{},T(t))),(m.flags||[]).map(t=>h('li',{class:'flag'},T(N('Check: ','ตรวจสอบ: '))+T(t)))),
+      fbNames?h('p',{class:'small'},h('b',{},T(N('Facebow that fits: ','facebow ที่ใช้ได้: '))),fbNames):null),
+    ownerBox(),
+    h('p',{id:'alog',class:'log '+(A.msg?.k||'')},T(A.msg?.t)),
+    h('section',{class:'box'},h('h3',{},T(N('Records & mounting','Record และการ mount'))),
+      h('div',{class:'rec4'},recRow('fb',cap.fb?T(N('1 · Facebow transfer → maxillary cast','1 · Facebow transfer → โมเดลบน')):T(N('1 · Mount maxillary cast (arbitrary)','1 · mount โมเดลบน (สุ่ม)'))),
+        cap.bonwill?[h('span',{}),h('button',{type:'button',disabled:B,onclick:()=>run(REC.bonwill)},T(N('1b · No facebow: Bonwill triangle (rubber band)','1b · ไม่ใช้ facebow: Bonwill triangle (ยางรัด)')))]:null,
+        recRow('cr',T(N('2 · Centric relation record → mandibular cast','2 · Centric relation record → โมเดลล่าง'))),
+        recRow('pro',T(N('3 · Protrusive record → condylar guidance','3 · Protrusive record → condylar guidance'))),
+        recRow('lat',cap.lat==='dyn'?T(N('4 · Pantograph / 3D record','4 · Pantograph / 3D record')):cap.lat==='engraved'?T(N('4 · Engraved records','4 · Engraved record')):T(N('4 · Lateral records → Bennett','4 · Lateral record → Bennett')))),
+      h('p',{class:'small'},T(N(`Sample patient for records: condylar guidance ${PT.ci}°, Bennett ${PT.ben}°, immediate side shift ${PT.iss} mm (illustrative).`,`ผู้ป่วยตัวอย่าง: condylar guidance ${PT.ci}°, Bennett ${PT.ben}°, immediate side shift ${PT.iss} มม. (สมมติ)`)))),
+    h('section',{class:'box'},h('h3',{},T(N('Adjustments','การปรับ'))),h('p',{class:'small'},recNote(m)),
+      slider({id:'ci',label:T(N('Condylar guidance','Condylar guidance · มุมทางเดิน condyle')),val:v.ci,unit:'°',min:ciS.min,max:ciS.max,step:1,why:ciS.why,set:x=>{v.ci=x;artApply()},rec:m.ci?recOf(m,'ci'):null,recKey:'ci'}),
+      slider({id:'ben',label:T(N('Bennett angle / side shift','Bennett angle / side shift · มุม Bennett')),val:v.ben,unit:'°',min:bS.min,max:bS.max,step:1,why:bS.why,set:x=>{v.ben=x;artApply()},rec:m.ben&&!m.ben.curve?recOf(m,'ben'):null,recKey:'ben'}),
+      slider({id:'iss',label:T(N('Immediate side shift','Immediate side shift · การเลื่อนข้างทันที')),val:v.iss,unit:' mm',min:0,max:4,step:.1,why:cap.iss?'':T(N('Not adjustable on this model','รุ่นนี้ปรับไม่ได้')),set:x=>{v.iss=x;artApply()},rec:cap.iss?recOf(m,'iss'):null,recKey:'iss'}),
+      slider({id:'tbl',label:T(m.tbl&&m.tbl.acc?N('Incisal table (adjustable = accessory)','Incisal table (แบบปรับได้เป็นอุปกรณ์เสริม)'):N('Incisal guide table','Incisal guide table · มุมโต๊ะ incisal')),val:v.tbl,unit:'°',min:tS.min,max:tS.max,step:1,why:tS.why,set:x=>{v.tbl=x;artApply()},rec:m.tbl?recOf(m,'tbl'):null,recKey:'tbl'}),
+      slider({id:'pin',label:T(N('Incisal pin height','Incisal pin · ความสูง pin')),val:v.pin,unit:' mm',min:pr[0],max:pr[1],step:.5,why:'',set:x=>{v.pin=x;artApply()},rec:recOf(m,'pin'),recKey:'pin'}),
+      lockCtl,
+      h('button',{type:'button',disabled:B,onclick:()=>{v.ci=recOf(m,'ci');v.ben=recOf(m,'ben');v.tbl=recOf(m,'tbl');v.pin=recOf(m,'pin');v.iss=recOf(m,'iss');artApply();artPanel()}},T(N('Set all to recommended','ตั้งทุกค่าเป็นค่าแนะนำ'))),
+      m.hanau?h('p',{class:'small mono'},`Hanau: L = H/8 + 12 = ${v.ci}/8 + 12 = ${(v.ci/8+12).toFixed(1)}°`):null),
+    h('section',{class:'box'},h('h3',{},T(N('Mandibular movements','การเคลื่อนขากรรไกรล่าง'))),
+      h('p',{class:'small'},T(N('On the articulator the upper member moves opposite to the mandible. Movement exaggerated ×2.','บน articulator ส่วนบนจะเคลื่อนสวนทางกับขากรรไกรล่าง ภาพขยายการเคลื่อนที่ ×2'))),
+      slider({id:'open',label:T(N('Opening (hinge)','เปิดปาก (hinge)')),val:A.mv.open,unit:'°',min:0,max:30,step:1,why:'',set:x=>{A.mv.open=x;artApply()}}),
+      slider({id:'pro',label:T(N('Protrusion','ยื่นขากรรไกร (protrusion)')),val:A.mv.pro,unit:' mm',min:0,max:8,step:.5,why:c.pro,set:x=>{A.mv.pro=x;artApply()},onchange:()=>springBack('pro')}),
+      slider({id:'lat',label:T(N('Lateral (− right · + left working side)','เคลื่อนข้าง (− working ขวา · + working ซ้าย)')),val:-A.mv.lat,unit:' mm',min:-8,max:8,step:.5,why:c.lat,set:x=>{A.mv.lat=-x;artApply()},onchange:()=>springBack('lat')}),
+      h('div',{class:'row'},h('button',{type:'button',disabled:B,onclick:()=>run(MOVE.open)},T(N('Open / close','เปิด / ปิด'))),h('button',{type:'button',disabled:B||!!c.pro,onclick:()=>run(MOVE.pro)},T(N('Protrude','ยื่น'))),
+        h('button',{type:'button',disabled:B||!!c.lat,onclick:()=>run(()=>MOVE.lat(1))},T(N('Right lateral','ข้างขวา'))),h('button',{type:'button',disabled:B||!!c.lat,onclick:()=>run(()=>MOVE.lat(-1))},T(N('Left lateral','ข้างซ้าย'))),
+        h('button',{type:'button',disabled:B,onclick:()=>{A.mv={open:0,pro:0,lat:0};artApply();artPanel()}},'Centric')),
+      h('p',{class:'small',id:'readout'},readout())),
+    occBox(),
+    h('section',{class:'box'},h('h3',{},T(N('Parts','ชิ้นส่วน'))),
+      chk('max',T(N('Maxillary cast','โมเดลบน'))),chk('mand',T(N('Mandibular cast','โมเดลล่าง'))),chk('plates',T(N('Mounting plates','Mounting plates'))),chk('jig',T(N('Transfer fork / stand','Transfer fork / stand'))),
+      chk('upper',T(N('Upper member attached','ใส่ upper member')),!cap.detach)),
+    h('details',{},h('summary',{},T(N('How to select an articulator (lecture)','การเลือก articulator (lecture)'))),h('ul',{class:'notes'},
+      h('li',{},T(N('Non-adjustable: simplest; fine for a single crown with adequate, immediate anterior guidance. More intraoral adjustment chair time.','Non-adjustable: ง่ายที่สุด ใช้กับ crown ซี่เดียวที่มี anterior guidance ดี แต่ต้องกรอปรับในปากนานขึ้น'))),
+      h('li',{},T(N('Semi-adjustable: closely reproduces mandibular movement with less intraoral adjustment; good for routine prosthetic procedures.','Semi-adjustable: จำลองการเคลื่อนที่ได้ใกล้เคียง ปรับในปากน้อยลง เหมาะกับงาน prosthetic ทั่วไป'))),
+      h('li',{},T(N('Fully adjustable: complex full-mouth reconstruction and changes to the vertical dimension of occlusion.','Fully adjustable: งาน full-mouth reconstruction ที่ซับซ้อน และงานที่เปลี่ยนมิติแนวดิ่งของการสบฟัน'))),
+      h('li',{},T(N('Also weigh the patient’s occlusion (canine guidance vs group function), single vs multiple restorations, and the clinician’s skill.','พิจารณาการสบฟันของผู้ป่วย (canine guidance หรือ group function) จำนวนซี่ที่ทำ และทักษะของผู้ทำ'))))));
+  P.scrollTop=sc;DC.render();
+}
+
+/* ---------- facebow simulator ---------- */
+const PROF={
+  avg:{name:N('Average profile (Class I)','ใบหน้าปกติ (Class I)'),occ:10,orbY:.45,chin:9.6,incZ:9.6,incY:-5.4,earDy:0,note:N('Occlusal plane about 10° to Frankfort horizontal (illustrative).','occlusal plane ประมาณ 10° กับ Frankfort horizontal (สมมติ)')},
+  cvx:{name:N('Retrognathic / convex (Class II), steep occlusal plane','คางถอย / หน้านูน (Class II) occlusal plane ชัน'),occ:17,orbY:.35,chin:8.2,incZ:10.3,incY:-5.6,earDy:0,note:N('Retruded chin, proclined maxillary incisors, steep occlusal plane (17°).','คางถอย ฟันหน้าบนยื่น occlusal plane ชัน (17°)')},
+  cc3:{name:N('Prognathic (Class III), asymmetric ear canals','คางยื่น (Class III) รูหูสูงไม่เท่ากัน'),occ:5,orbY:.55,chin:11.3,incZ:9.2,incY:-5.2,earDy:.6,note:N('Prominent chin, flat occlusal plane (5°). Right ear canal 6 mm higher than the left.','คางยื่น occlusal plane แบน (5°) รูหูขวาสูงกว่าซ้าย 6 มม.')}};
+const FBT={
+  spring:{name:N('Hanau Springbow (earbow)','Hanau Springbow (earbow)'),post:N('Earpieces in the external auditory meatus','earpiece ในรูหู (external auditory meatus)'),ant:N('Orbitale pointer (axis-orbital plane)','orbitale pointer (axis-orbital plane)'),pt:'eam',ref:'orb',
+    info:N('Earpiece facebow: indexes to the external auditory meatus; the articulator builds in the average distance to the hinge axis. Anterior reference: orbitale pointer.','earbow: อ้างอิงรูหู ส่วน articulator ชดเชยระยะเฉลี่ยถึง hinge axis เอง anterior reference: orbitale pointer'),
+    compat:N('Fits Hanau articulators: H2/96H2 (direct or indirect transfer), Wide-Vue, Modular, Hanau-Mate; Ulti-Mate indirect only (lecture and manufacturer slides). For other brands, check the manufacturer.','ใช้กับ Hanau: H2/96H2 (direct หรือ indirect), Wide-Vue, Modular, Hanau-Mate และ Ulti-Mate แบบ indirect เท่านั้น (lecture/ผู้ผลิต) ยี่ห้ออื่นต้องเช็กกับผู้ผลิต'),
+    screws:[{k:'p',n:N('Thumbscrew No. 1 · Transverse clamp (vertical)','Thumbscrew No. 1 · Transverse clamp (แนวดิ่ง)'),c:N('Bow height so the pointer touches orbitale','ความสูง bow ให้ pointer แตะ orbitale')},
+      {k:'L',n:N('Thumbscrew No. 2 · Transfer rod','Thumbscrew No. 2 · Transfer rod'),c:N('Transfer rod length to the bitefork stem','ความยาว transfer rod ถึงก้าน bitefork')},
+      {k:'c',n:N('Thumbscrew No. 3 · Bitefork clamp','Thumbscrew No. 3 · Bitefork clamp'),c:N('Clamp angle to the bitefork stem','มุม clamp ให้ตรงก้าน bitefork')}],
+    order:N('Lecture notes: tighten in order No. 1 → 2 → 3 (check the Springbow manual).','จากโน้ต lecture: ขันตามลำดับ No. 1 → 2 → 3 (ตรวจกับคู่มือ Springbow)')},
+  axq:{name:N('SAM Axioquick (anatomic facebow)','SAM Axioquick (anatomic facebow)'),post:N('Ear olives raised into the depression just above porion','ear olive ดันขึ้นไปที่แอ่งเหนือ porion'),ant:N('Nasion relator; bow aligned to Frankfort horizontal','nasion relator และจัด bow ให้ขนาน Frankfort horizontal'),pt:'por',ref:'fh',
+    info:N('Anatomic transfer bow (scissors mechanism). Posterior: ear olives in the ear canals, raised just above porion. Anterior: nasion relator; an interpupillary leveller checks the bow against the eyes. Reference plane: Frankfort horizontal (porion–orbitale) = axis-orbital plane of the SAM articulator.','anatomic transfer bow (กลไกแบบกรรไกร) ด้านหลัง: ear olive ในรูหู ดันขึ้นเหนือ porion ด้านหน้า: nasion relator และใช้ interpupillary leveller เทียบกับแนวตา reference plane: Frankfort horizontal (porion–orbitale) = axis-orbital plane ของ articulator SAM'),
+    compat:N('Fits all SAM articulators (incl. SAM NEO, SAM 3, 2P) with transfer stand SE/AX. Other brands via SAM transfer stands: KaVo Protar/EVO, Hanau Modular/Wide-Vue, Whip Mix 2000/3000/8000, Panadent, Stratos 100, Denar, Artex (Axioquick manual).','ใช้กับ articulator SAM ทุกรุ่น (รวม SAM NEO, SAM 3, 2P) ผ่าน transfer stand SE/AX และยี่ห้ออื่นผ่าน transfer stand ของ SAM: KaVo Protar/EVO, Hanau Modular/Wide-Vue, Whip Mix 2000/3000/8000, Panadent, Stratos 100, Denar, Artex (คู่มือ Axioquick)'),
+    screws:[{k:'p',n:N('Nasion relator thumbscrew','Nasion relator thumbscrew'),c:N('Bow level: aligned to Frankfort horizontal','ระดับ bow ให้ขนาน Frankfort horizontal')},
+      {k:'c',n:N('NT clamp (fork joint)','NT clamp (ข้อต่อ fork)'),c:N('Fork joint angle to the transfer fork','มุมข้อต่อให้ตรงกับ transfer fork')},
+      {k:'L',n:N('Vertical rod clamp','Vertical rod clamp'),c:N('Vertical rod length to the fork','ความยาว vertical rod ถึง fork')}],
+    order:N('Axioquick manual: fix the NT clamp first and the vertical rod clamp last. Nasion relator is fixed with its upper thumbscrew.','คู่มือ Axioquick: ขัน NT clamp ก่อน แล้วขัน vertical rod clamp เป็นตัวสุดท้าย ส่วน nasion relator ล็อกด้วย thumbscrew ด้านบน')},
+  facia:{name:N('Facia facebow (arbitrary point, Beyron)','Facia facebow (จุดสุ่ม Beyron)'),post:N('Condylar rods on Beyron’s point','condylar rod ที่ Beyron’s point'),ant:N('Orbitale pointer','orbitale pointer'),pt:'bey',ref:'orb',
+    info:N('Arbitrary hinge axis from average landmarks. Beyron’s point: 13 mm anterior to the posterior border of the tragus on the tragus–outer canthus line. Bergström’s point: 10 mm anterior to the centre of the external auditory meatus and 7 mm below Frankfort horizontal.','hinge axis จากจุดเฉลี่ย Beyron’s point: 13 มม. หน้าขอบหลัง tragus บนเส้น tragus–หางตา Bergström’s point: 10 มม. หน้าจุดกลางรูหู และ 7 มม. ใต้ Frankfort horizontal'),
+    compat:N('Generic type, shown for comparison.','แบบทั่วไป แสดงเพื่อเปรียบเทียบ'),screws:null},
+  kin:{name:N('Kinematic facebow (hinge bow)','Kinematic facebow (hinge bow)'),post:N('Located true hinge axis','true hinge axis ที่หาได้'),ant:N('Orbitale pointer','orbitale pointer'),pt:'hin',ref:'orb',
+    info:N('Adjustable caliper ends. A bow fixed to the mandible traces arcs while the patient opens and closes on the hinge, until the stylus only rotates. That point is the true hinge axis.','ปลายปรับได้ ยึด bow กับขากรรไกรล่าง ให้ผู้ป่วยเปิด-ปิดแบบ hinge ปรับ stylus จนหมุนอยู่กับที่ จุดนั้นคือ true hinge axis'),
+    compat:N('Generic type, used with Class IV and some Class III articulators.','แบบทั่วไป ใช้กับ Class IV และ Class III บางรุ่น'),screws:null}};
+const GENS=[{k:'p',n:N('Screw A · Bow height','Screw A · ความสูง bow'),c:N('Bow height so the pointer touches the anterior reference','ความสูง bow ให้ pointer แตะ anterior reference')},{k:'L',n:N('Screw B · Transfer rod','Screw B · Transfer rod'),c:N('Rod length to the fork stem','ความยาว rod ถึงก้าน fork')},{k:'c',n:N('Screw C · Fork clamp','Screw C · Fork clamp'),c:N('Clamp angle to the fork stem','มุม clamp ให้ตรงก้าน fork')}];
+const RANGE={p:{min:-20,max:20,step:.5,unit:'°',tol:2,u:'mm'},L:{min:2,max:10,step:.1,unit:' cm',tol:2,u:'mm'},c:{min:-30,max:40,step:.5,unit:'°',tol:2,u:'°'}};
+const FB={pid:'avg',type:'axq',v:{p:0,L:4,c:0},lock:[0,0,0],seat:false,post:false,rec:null,show:{pt:true,pl:true,tags:true},msg:null,busy:false};
+const scr=()=>FBT[FB.type].screws||GENS;
+function fbReset(){Object.assign(FB,{v:{p:0,L:4,c:0},lock:[0,0,0],seat:false,post:false,busy:false,msg:{t:N('Step 1: seat the bite fork. Then fit the bow and tighten the three screws in order.','ขั้นที่ 1: วาง bite fork จากนั้นใส่ bow แล้วขันน็อต 3 ตัวตามลำดับ'),k:''}})}
+function lm(){const P=PROF[FB.pid],r=P.earDy,V=(x,y,z)=>new THREE.Vector3(x,y,z);return{
+  eamR:V(-7,r,0),eamL:V(7,0,0),porR:V(-7,.55+r,0),porL:V(7,.55,0),orb:V(-3.1,P.orbY,8.4),nas:V(0,2.7,10.4),inc:V(0,P.incY,P.incZ),
+  hR:V(-6.7,-.45,1.2),hL:V(6.7,-.45,1.2),bR:V(-6.9,-.15,1.3),bL:V(6.9,-.15,1.3)}}
+function fbPost(){const L=lm(),t=FBT[FB.type].pt;return t==='eam'?[L.eamR,L.eamL]:t==='por'?[L.porR,L.porL]:t==='bey'?[L.bR,L.bL]:[L.hR,L.hL]}
+
+function buildFb(){
+  const S=new THREE.Scene(),P=PROF[FB.pid],L=lm(),G={},ft=FBT[FB.type];GL.lights(S);FB.G=G;
+  const head=new THREE.Group();S.add(head);G.head=head;
+  FACE.build(head,P,L);
+  head.add(box(1.6,1.1,.35,MAT.tooth,0,P.incY+.55,P.incZ-.1));
+  const pm=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false});
+  const plane=(c,w,d)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),pm(c));m.rotation.x=-Math.PI/2;return grp(m)};
+  const por=new THREE.Vector3().addVectors(L.porR,L.porL).multiplyScalar(.5);
+  G.fh=plane(0x2b7bd6,17,14);G.fh.position.set(0,(por.y+L.orb.y)/2,5);G.fh.rotation.x=-Math.atan2(L.orb.y-por.y,8.4);S.add(G.fh);
+  G.occ=plane(0x2e9b4f,10,10);G.occ.position.set(0,P.incY,P.incZ-4.5);G.occ.rotation.x=P.occ*D;S.add(G.occ);
+  const od=new THREE.Vector3(0,-Math.sin(P.occ*D),Math.cos(P.occ*D));G.stemEnd=L.inc.clone().addScaledVector(od,(15-P.incZ)/Math.cos(P.occ*D));
+  G.fork=grp(rod(L.inc,G.stemEnd,.14,MAT.steel));const fg=grp(horseshoe(3.0,2.1,4.0,3.1,.16,MAT.wax));fg.position.copy(L.inc).addScaledVector(od,-3.6);fg.rotation.x=P.occ*D;G.fork.add(fg);S.add(G.fork);
+  G.bow=new THREE.Group();S.add(G.bow);
+  const path=new THREE.CatmullRomCurve3([[-7.6,0,0],[-7.6,0,11.5],[-6.6,0,14],[0,0,14.6],[6.6,0,14],[7.6,0,11.5],[7.6,0,0]].map(a=>new THREE.Vector3(...a)));
+  G.bow.add(new THREE.Mesh(new THREE.TubeGeometry(path,80,.28,10,false),FB.type==='axq'?MAT.steel:MAT.steel));
+  const epm=FB.type==='axq'?mat(0x2f6fd6,{metalness:.1,roughness:.5}):FB.type==='spring'?MAT.dark:MAT.brass;
+  for(const s of[-1,1])G.bow.add(rod(new THREE.Vector3(s*7.6,0,0),new THREE.Vector3(s*7.0,0,0),.24,epm));
+  G.refPl=plane(0xe58b2a,15,15);G.refPl.position.set(0,0,7);G.bow.add(G.refPl);
+  G.tipL=new THREE.Vector3(-3.1,0,8.4); // virtual check point at orbitale depth (FH / axis-orbital plane)
+  if(ft.ref==='fh'){G.bow.add(rod(new THREE.Vector3(0,0,14.6),new THREE.Vector3(0,2.7,14.6),.12,MAT.dark),rod(new THREE.Vector3(0,2.7,14.6),new THREE.Vector3(0,2.7,10.7),.12,MAT.dark),sph(.3,MAT.dark,0,2.7,10.7))}
+  else G.bow.add(rod(new THREE.Vector3(-7.6,0,8.4),G.tipL,.1,MAT.red),sph(.18,MAT.red,G.tipL.x,0,G.tipL.z));
+  G.k1=knob(.42,MAT.dark);G.k1.rotation.z=Math.PI/2;G.k1.position.set(.75,0,14.6);G.bow.add(box(.9,.9,.9,MAT.dark,0,0,14.6),G.k1);
+  if(ft.ref==='fh'){G.k1.position.set(.6,2.7,14.6)}
+  G.trod=new THREE.Group();G.trod.position.set(0,0,14.6);G.bow.add(G.trod);
+  G.rodM=cyl(.15,1,MAT.steel);G.trod.add(G.rodM);
+  G.k2=knob(.36,MAT.dark);G.k2.rotation.z=Math.PI/2;G.trod.add(G.k2);
+  G.clamp=grp(box(.7,.5,1.4,MAT.dark),box(.12,.12,1.6,MAT.amber,0,.3,0));G.trod.add(G.clamp);
+  G.k3=knob(.33,MAT.dark);G.k3.rotation.z=Math.PI/2;G.clamp.add(G.k3);G.k3.position.set(.6,0,0);
+  GL.use(S,{th:.95,ph:1.25,r:46,t:new THREE.Vector3(0,-1,7)});
+  const sc=scr(),knobOf={p:G.k1,L:G.k2,c:G.k3};
+  sc.forEach((s,i)=>GL.addHs(knobOf[s.k],new THREE.Vector3(),T(s.n),{n:i+1,on:()=>fbFocus(i)}));
+  const tg=(p,l)=>GL.addHs(head,p.clone(),T(l),{tag:true});
+  tg(L.orb,N('Orbitale','Orbitale'));tg(L.porR,N('Porion','Porion'));tg(L.nas,N('Nasion','Nasion'));tg(L.eamL,N('Ext. auditory meatus','รูหู (EAM)'));tg(L.hL,N('Hinge axis (true)','Hinge axis (จริง)'));tg(L.bR,N('Beyron’s point','Beyron’s point'));tg(L.inc,N('Incisal edge','Incisal edge'));
+  fbApply();
+}
+function fbErr(){const G=FB.G,P=PROF[FB.pid];G.bow.updateMatrixWorld(true);
+  const tip=G.bow.localToWorld(G.tipL.clone()),p=(tip.y-lm().orb.y)*10;
+  const B=G.trod.localToWorld(new THREE.Vector3(0,-FB.v.L,0)),yS=P.incY-(B.z-P.incZ)*Math.tan(P.occ*D),L=(B.y-yS)*10;
+  const q=new THREE.Quaternion();G.bow.getWorldQuaternion(q);const dl=new THREE.Vector3(0,-Math.sin(P.occ*D),Math.cos(P.occ*D)).applyQuaternion(q.invert());
+  const req=Math.atan2(-dl.y,dl.z)/D;return{p,L,c:FB.v.c-req,req}}
+function fbApply(){const G=FB.G;if(!G)return;const[R,Lp]=fbPost(),mid=new THREE.Vector3().addVectors(R,Lp).multiplyScalar(.5);
+  G.bow.visible=FB.post;G.fork.visible=FB.seat;G.head.visible=FB.show.pt;
+  for(const p of[G.fh,G.occ,G.refPl])p.visible=FB.show.pl;GL.showTags=FB.show.tags;
+  G.bow.position.copy(mid);G.bow.rotation.set(-FB.v.p*D,0,Math.atan2(Lp.y-R.y,Lp.x-R.x),'XYZ');
+  G.rodM.scale.y=FB.v.L;G.rodM.position.y=-FB.v.L/2;G.k2.position.set(.45,-.9,0);G.clamp.position.y=-FB.v.L;G.clamp.rotation.x=FB.v.c*D;
+  G.k1.rotation.x=FB.v.p*.3;G.k2.rotation.x=FB.v.L*1.5;G.k3.rotation.x=FB.v.c*.2;
+  const sc=scr(),knobOf={p:G.k1,L:G.k2,c:G.k3};sc.forEach((s,i)=>knobOf[s.k].children[0].material=FB.lock[i]?MAT.green:MAT.dark);
+  const e=fbErr();sc.forEach((s,i)=>{const o=document.getElementById('e'+i),R2=RANGE[s.k];if(o){const ok=Math.abs(e[s.k])<=R2.tol;o.textContent=(FB.lock[i]?T(N('Tightened · ','ขันแล้ว · ')):'')+T(N('error ','คลาดเคลื่อน '))+(e[s.k]>0?'+':'')+e[s.k].toFixed(1)+' '+R2.u;o.className='err '+(ok?'ok':'no')}});
+}
+function fbFocus(i){HL.part('f'+i);const e=document.getElementById('sc'+i);if(e){e.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}}
+function fsay(t,k=''){FB.msg={t,k};const e=$('#flog');if(e){e.textContent=T(t);e.className='log '+k}}
+async function frun(fn){if(FB.busy)return;FB.busy=true;fbPanel();try{await fn()}finally{FB.busy=false;fbPanel()}}
+const FACT={
+  async seat(){FB.seat=true;fbApply();const f=FB.G.fork;await GL.tween(900,e=>{f.position.z=6*(1-e)});
+    fsay(FB.type==='axq'?N('Transfer fork with silicone bite registration, centred on the midline, without pressure. Re-seated with cotton rolls at the premolars; the patient bites (backrest lowered more than 45°).','transfer fork พร้อม silicone bite ตรงแนวกลาง ไม่กด วางใหม่พร้อมสำลีที่ฟันกรามน้อย แล้วให้ผู้ป่วยกัด (เอนเก้าอี้มากกว่า 45°)'):
+      N('Bitefork loaded with softened compound or wax, centred on the midline and seated on the maxillary teeth or occlusion rim; the patient closes to hold it (cotton rolls if edentulous). The stem points forward, parallel to the occlusal plane.','bitefork ใส่ compound หรือ wax วางตรงแนวกลางบนฟันบนหรือ occlusion rim ให้ผู้ป่วยกัดไว้ (ถ้าไม่มีฟันใช้สำลี) ก้านชี้ไปข้างหน้าขนาน occlusal plane'),'ok')},
+  async post(){if(!FB.seat)return fsay(N('Seat the bite fork first.','วาง bite fork ก่อน'),'bad');
+    if(FB.type==='kin'){fsay(N('Kinematic: clutch on the mandibular teeth; the patient opens and closes on the hinge while the stylus is adjusted until it only rotates. Marking that point…','Kinematic: ยึด clutch กับฟันล่าง ให้ผู้ป่วยเปิด-ปิดแบบ hinge ปรับ stylus จนหมุนอยู่กับที่ แล้วทำเครื่องหมาย…'));await new Promise(r=>setTimeout(r,reduce?50:900))}
+    FB.post=true;fbApply();const b=FB.G.bow,y0=b.position.y;await GL.tween(900,e=>{b.position.y=y0+4*(1-e);b.scale.setScalar(1+.15*(1-e))});fbApply();
+    const P=PROF[FB.pid],ear=FB.type==='spring'||FB.type==='axq',tilt=(Math.atan(P.earDy/14)/D).toFixed(1);
+    const base={spring:N('Spring open, swing in: earpieces seated in both ear canals.','ถ่าง spring แล้วหมุนเข้า: earpiece อยู่ในรูหูทั้งสองข้าง'),axq:N('Ear olives inserted, then raised into the depression just above porion; the patient hums to check equal pitch both sides.','ใส่ ear olive แล้วดันขึ้นไปที่แอ่งเหนือ porion ให้ผู้ป่วยฮัมเสียงเช็กว่าดังเท่ากันสองข้าง'),facia:N('Condylar rods placed on the marked Beyron’s points on both sides.','วาง condylar rod ที่ Beyron’s point ที่มาร์กไว้ทั้งสองข้าง'),kin:N('Condylar rods placed on the located hinge axis points.','วาง condylar rod ที่จุด hinge axis ที่หาได้')}[FB.type];
+    if(P.earDy&&ear)fsay({en:base.en+` The ear canals differ by 6 mm, so the bow tilts about ${tilt}°. That cant will transfer to the cast. Compare the bow with the interpupillary line${FB.type==='axq'?' using the leveller':''}.`,th:base.th+` รูหูสูงต่างกัน 6 มม. bow จึงเอียงประมาณ ${tilt}° และจะเอียงไปถึงโมเดลด้วย ให้เทียบ bow กับแนวตา${FB.type==='axq'?' ด้วย leveller':''}`},'warn');
+    else fsay(base,'ok')},
+  lock(i){if(!FB.post)return fsay(N('Fit the bow first.','ใส่ bow ก่อน'),'bad');const sc=scr();
+    if(i>0&&!FB.lock[i-1])return fsay(N(`Tighten in order. Tighten “${T(sc[i-1].n)}” first.`,`ขันตามลำดับ ให้ขัน “${T(sc[i-1].n)}” ก่อน`),'bad');
+    const k=sc[i].k,e=fbErr()[k],R2=RANGE[k];if(Math.abs(e)>R2.tol)return fsay(N(`Not aligned: error ${e.toFixed(1)} ${R2.u} (tolerance ±${R2.tol} ${R2.u}). Adjust before tightening.`,`ยังไม่ตรง: คลาดเคลื่อน ${e.toFixed(1)} ${R2.u} (ยอมรับได้ ±${R2.tol} ${R2.u}) ปรับก่อนขัน`),'bad');
+    FB.lock[i]=1;fbApply();const kb={p:FB.G.k1,L:FB.G.k2,c:FB.G.k3}[k],r0=kb.rotation.x;GL.tween(600,x=>{kb.rotation.x=r0+x*Math.PI*3});
+    fsay(N(`${T(sc[i].n)}: tightened.`+(i===2?' Check that nothing moved, then remove the bow.':''),`${T(sc[i].n)}: ขันแล้ว`+(i===2?' ตรวจว่าไม่มีอะไรขยับ แล้วถอด bow ออก':'')),'ok');fbPanel()},
+  loosen(){FB.lock=[0,0,0];fbApply();fsay(N('All screws loosened.','คลายน็อตทั้งหมดแล้ว'));fbPanel()},
+  verify(){if(FB.lock.some(x=>!x))return fsay(N('Tighten all three screws first.','ขันให้ครบ 3 ตัวก่อน'),'bad');const P=PROF[FB.pid],{req}=fbErr(),[R,Lp]=fbPost();
+    const cant=(FB.type==='spring'||FB.type==='axq')?-Math.atan2(Lp.y-R.y,Lp.x-R.x)/D:0;
+    FB.rec={occRel:req,cant,pid:FB.pid,type:FB.type};
+    fsay(N(`Record complete. Occlusal plane is ${req.toFixed(1)}° to the facebow reference plane (patient: ${P.occ}° to Frankfort horizontal)${cant?`, cant ${cant.toFixed(1)}°`:''}. Remove the bow; the fork assembly goes to the transfer stand (indirect transfer).`,`record เสร็จ occlusal plane ทำมุม ${req.toFixed(1)}° กับ reference plane ของ facebow (ผู้ป่วย: ${P.occ}° กับ FH)${cant?` เอียง ${cant.toFixed(1)}°`:''} ถอด bow แล้วนำ fork assembly ไปวางบน transfer stand (indirect transfer)`),'ok');fbPanel()},
+  toArt(){if(!FB.rec)return;const want=FB.rec.type==='axq'?'neo':FB.rec.type==='spring'?'h2':null;
+    const m=(want&&!FBCOMPAT(A.m,FB.rec.type))||!A.m.cap.fb?MODELS.find(x=>x.id===(want||'neo')):A.m;artReset(m);
+    A.msg={t:N(`Facebow record received. ${m.name} selected. Click “Facebow transfer” to mount the maxillary cast.`,`ได้รับ facebow record แล้ว เลือก ${m.name} ให้ กด “Facebow transfer” เพื่อ mount โมเดลบน`),k:'ok'};show('art')}};
+function fbPanel(){
+  const P=$('#panel'),sc0=P.scrollTop,B=FB.busy,pr=PROF[FB.pid],ft=FBT[FB.type],e=FB.G?fbErr():{p:0,L:0,c:0},sc=scr();
+  const sel=(id,label,obj,cur,set)=>h('label',{class:'sel'},label,h('select',{id,disabled:B,onchange:ev=>{set(ev.target.value);fbReset();FB.rec=null;buildFb();fbPanel()}},Object.entries(obj).map(([k,o])=>h('option',{value:k,selected:k===cur},T(o.name)))));
+  const tog=(k,l)=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:FB.show[k],onchange:ev=>{FB.show[k]=ev.target.checked;fbApply()}}),l);
+  const step=(done,cur,txt)=>h('li',{class:done?'done':cur?'cur':''},(done?'✓ ':'')+txt);
+  const ln=FB.lock.filter(Boolean).length;
+  P.replaceChildren(
+    guideBanner(),
+    sel('pid',T(N('Simulated patient','ผู้ป่วยจำลอง')),PROF,FB.pid,v=>FB.pid=v),h('p',{class:'small'},T(pr.note)),
+    sel('ftype',T(N('Facebow','Facebow')),FBT,FB.type,v=>FB.type=v),
+    h('section',{class:'box'},h('p',{class:'small'},T(ft.info)),h('p',{class:'small'},h('b',{},T(N('Posterior: ','ด้านหลัง: '))),T(ft.post)),h('p',{class:'small'},h('b',{},T(N('Anterior: ','ด้านหน้า: '))),T(ft.ant)),
+      h('p',{class:'small'},h('b',{},T(N('Articulators it fits: ','ใช้กับ articulator: '))),T(ft.compat))),
+    h('div',{class:'grid2'},tog('pt',T(N('Patient','ผู้ป่วย'))),tog('pl',T(N('Planes','ระนาบ'))),tog('tags',T(N('Landmarks','จุดอ้างอิง'))),h('label',{class:'chk'},h('input',{type:'checkbox',checked:FACE.xray,onchange:e=>{FACE.xray=e.target.checked;FACE.opacity()}}),T(N('See-through face','มองทะลุใบหน้า')))),
+    ownerBox(),
+    h('section',{class:'box'},h('h3',{},T(N('Steps','ขั้นตอน'))),h('ol',{class:'steps'},
+      step(FB.seat,!FB.seat,T(N('Seat the bite fork','วาง bite fork'))),step(FB.post,FB.seat&&!FB.post,T(N('Posterior reference: ','ด้านหลัง: '))+T(ft.post)),
+      sc.map((s,i)=>step(FB.lock[i],FB.post&&!FB.lock[i]&&(i===0||FB.lock[i-1]),T(s.n))),step(!!FB.rec,ln===3&&!FB.rec,T(N('Check, remove, transfer','ตรวจ ถอด และ transfer')))),
+      h('div',{class:'row'},h('button',{type:'button',id:'b-seat',class:FB.seat?'':'pri',disabled:B||FB.seat,onclick:()=>frun(FACT.seat)},T(N('Seat bite fork','วาง bite fork'))),
+        h('button',{type:'button',id:'b-post',class:FB.seat&&!FB.post?'pri':'',disabled:B||!FB.seat||FB.post,onclick:()=>frun(FACT.post)},T({spring:N('Fit earpieces','ใส่ earpiece'),axq:N('Fit ear olives','ใส่ ear olive'),facia:N('Place condylar rods','วาง condylar rod'),kin:N('Locate hinge axis','หา hinge axis')}[FB.type])))),
+    h('section',{class:'box'},h('h3',{},T(N('Screws','น็อต'))),h('p',{class:'small'},T(ft.order||N('Tighten in order A → B → C.','ขันตามลำดับ A → B → C'))),
+      sc.map((s,i)=>{const lk=!!FB.lock[i],dis=B||!FB.post||lk,R2=RANGE[s.k],ok=Math.abs(e[s.k])<=R2.tol,out=h('output',{for:'f'+i},(+FB.v[s.k]).toFixed(1)+R2.unit);
+        return h('div',{class:'screw'+(lk?' locked':''),id:'sc'+i},h('b',{},(i+1)+'. '+T(s.n)),h('span',{class:'small'},T(s.c)),
+          h('div',{class:'ctl'+(dis?' off':'')},h('label',{for:'f'+i},T(N('Adjust','ปรับ'))),out,h('input',{type:'range',id:'f'+i,min:R2.min,max:R2.max,step:R2.step,value:FB.v[s.k],disabled:dis,oninput:ev=>{FB.v[s.k]=+ev.target.value;out.textContent=(+ev.target.value).toFixed(1)+R2.unit;fbApply()}})),
+          h('span',{class:'err '+(ok?'ok':'no'),id:'e'+i},''),
+          h('button',{type:'button',disabled:B||!FB.post||lk,onclick:()=>FACT.lock(i)},lk?T(N('Tightened','ขันแล้ว')):T(N('Tighten','ขัน'))))}),
+      h('div',{class:'row'},h('button',{type:'button',disabled:B||!ln,onclick:FACT.loosen},T(N('Loosen all','คลายทั้งหมด'))),h('button',{type:'button',id:'b-verify',class:ln===3?'pri':'',disabled:B||ln<3,onclick:FACT.verify},T(N('Check & remove bow','ตรวจและถอด bow'))),
+        h('button',{type:'button',class:FB.rec?'pri':'',disabled:!FB.rec,onclick:FACT.toArt},T(N('Transfer to articulator →','Transfer ไป articulator →'))))),
+    h('details',{},h('summary',{},T(N('Accuracy of arbitrary hinge axis points (lecture)','ความแม่นยำของจุด hinge axis แบบสุ่ม (lecture)'))),
+      h('div',{class:'tw'},h('table',{},h('tr',{},h('th',{},T(N('Point / facebow','จุด / facebow'))),h('th',{},T(N('Within 6 mm of hinge axis','อยู่ใน 6 มม. จาก hinge axis'))),h('th',{},T(N('Study','งานวิจัย')))),
+        [['Beyron’s point','98.0%','Schallhorn'],['Beyron’s point','92.1%','Beyron'],['Beyron’s point','58.3%','Beck'],['Bergström’s point','83.3%','Beck'],['Whip Mix QuickMount','75.5%','Teteruck & Lundeen'],['Hanau earbow','89%','Palik et al.']].map(r=>h('tr',{},r.map(c=>h('td',{},c)))))),
+      h('p',{class:'small'},T(N('Weinberg (1961): a 5 mm error in hinge axis location gives about 0.2 mm occlusal error at the second molar cusp paths.','Weinberg (1961): hinge axis คลาด 5 มม. ทำให้ทางเดิน cusp ที่ฟันกรามซี่ที่สองคลาดประมาณ 0.2 มม.')))));
+  P.scrollTop=sc0;fbApply();DC.render();
+}
+
+/* ---------- owner save: regenerate the whole page from template + config ---------- */
+function buildDoc(){
+  const c='</scr'+'ipt>',json=JSON.stringify(CFG).replace(/</g,'\\u003c');
+  return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>'+
+    '<title>Articulator & Facebow Lab</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'+$('link[href*="fonts.googleapis"]').outerHTML+'\n<style id="css">'+$('#css').textContent+'</style>\n<div id="root"></div>\n<template id="tpl">'+$('#tpl').innerHTML+'</template>\n'+
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">'+c+'\n<script type="application/json" id="cfg">'+json+c+'\n<script id="js">'+$('#js').textContent+c+'\n</body></html>'}
+async function saveCfg(){if(!OWN.art){OWN.msg=T(N('Saving is not available in this view.','บันทึกไม่ได้ในมุมมองนี้'));rerender();return}
+  OWN.msg=T(N('Saving…','กำลังบันทึก…'));rerender();
+  try{await OWN.art.publish(buildDoc());OWN.dirty=false;OWN.msg=T(N('Saved.','บันทึกแล้ว'))}
+  catch(e){OWN.msg=e&&e.code==='conflict'?T(N('A newer version exists; the page is reloading.','มีเวอร์ชันใหม่กว่า หน้ากำลังโหลดใหม่')):T(N('Could not save','บันทึกไม่สำเร็จ'))+' ('+(e&&e.code||'error')+')'}
+  rerender()}
+
+/* ---------- shell: language, landing, mode switching ---------- */
+let mode='home';
+function landing(){
+  $('#landing').replaceChildren(h('span',{class:'tag'},T(N('Prosthodontics · 3D teaching simulator','Prosthodontics · โปรแกรมจำลอง 3 มิติ'))),
+    h('h2',{},T(N('Mount casts, set the condylar guidance, and fit a facebow on a simulated patient.','ลอง mount โมเดล ตั้ง condylar guidance และใส่ facebow บนผู้ป่วยจำลอง'))),
+    h('p',{},T(N('Based on prosthodontics lecture notes and the SAM NEO and Axioquick manuals. Geometry and kinematics are schematic, for understanding only, not for clinical settings.','อ้างอิงเอกสารประกอบการสอน prosthodontics และคู่มือ SAM NEO / Axioquick รูปทรงและการเคลื่อนที่เป็นแบบจำลองเพื่อความเข้าใจ ไม่ใช่ค่าทางคลินิก'))),
+    h('div',{class:'choices'},
+      h('button',{class:'choice',type:'button',onclick:()=>show('art')},h('span',{class:'tag'},'Mode 1'),h('b',{},'Articulator'),
+        h('ul',{},h('li',{},T(N('SAM NEO (model we use) in detail, plus 11 models for comparison, Class I–IV','SAM NEO (รุ่นที่เราใช้) แบบละเอียด และอีก 11 รุ่นไว้เปรียบเทียบ Class I–IV'))),h('li',{},T(N('Adjust angles, with recommended values one tap away','ปรับมุมเองได้ และกดกลับค่าแนะนำได้ทันที'))),h('li',{},T(N('Mount casts, apply records, then check contacts with articulating paper (centric, protrusive, working, non-working)','mount โมเดล ทำ record แล้วตรวจจุดสบด้วย articulating paper (centric, protrusive, working, non-working)'))))),
+      h('button',{class:'choice',type:'button',onclick:()=>show('fb')},h('span',{class:'tag'},'Mode 2'),h('b',{},'Facebow'),
+        h('ul',{},h('li',{},T(N('SAM Axioquick and Hanau Springbow, with compatible articulators','SAM Axioquick และ Hanau Springbow พร้อม articulator ที่ใช้ร่วมกันได้'))),h('li',{},T(N('3 patient profiles with reference planes','ผู้ป่วย 3 แบบ พร้อมระนาบอ้างอิง'))),h('li',{},T(N('Three screws in order, then transfer to the articulator','ขันน็อต 3 ตัวตามลำดับ แล้ว transfer ไป articulator')))))));
+}
+function chrome(){$('#tGuide').textContent=T(GUIDE.on?N('Mode: Guided lab','โหมด: ฝึกตามขั้นตอน'):N('Mode: Free explore','โหมด: สำรวจอิสระ'));$('#tGuide').setAttribute('aria-pressed',String(GUIDE.on));$('#tLang').textContent=LANG==='en'?'ภาษาไทย':'English';$('#tLang').setAttribute('lang',LANG==='en'?'th':'en');
+  $('#tHome').textContent=T(N('Home','หน้าแรก'));$('#tArt').textContent='Articulator';$('#tFb').textContent='Facebow';
+  $('#bReset').textContent=T(N('Reset view','รีเซ็ตมุมมอง'));$('#bPanel').textContent=T($('#app').classList.contains('wide')?N('Show panel','แสดงแผงควบคุม'):N('Hide panel','ซ่อนแผงควบคุม'));$('#bHs').textContent=T(GL.showHs?N('Indicators: on','ตัวชี้: เปิด'):N('Indicators: off','ตัวชี้: ปิด'));
+  $('#hint').textContent=T(N('Drag or one finger: rotate · Right-drag, Shift-drag or two fingers: pan · Scroll or pinch: zoom','ลาก/นิ้วเดียว: หมุน · คลิกขวา, Shift+ลาก หรือสองนิ้ว: เลื่อน · scroll/บีบนิ้ว: ซูม'));
+  $('#cv').setAttribute('aria-label',T(N('3D view. Drag to rotate, two fingers or right-drag to pan, scroll or pinch to zoom. Arrow keys rotate.','มุมมอง 3 มิติ ลากเพื่อหมุน สองนิ้วหรือคลิกขวาเพื่อเลื่อน scroll หรือบีบนิ้วเพื่อซูม ปุ่มลูกศรเพื่อหมุน')));
+  document.documentElement.lang=LANG;landing()}
+function show(m){mode=m;$('#landing').hidden=m!=='home';$('#app').hidden=m==='home';
+  for(const[id,k]of[['tHome','home'],['tArt','art'],['tFb','fb']])$('#'+id).setAttribute('aria-pressed',String(m===k));
+  if(m==='art'){buildArt();artPanel()}else if(m==='fb'){if(!FB.msg)fbReset();buildFb();fbPanel()}else window.scrollTo(0,0)}
+$('#tHome').onclick=()=>show('home');$('#tArt').onclick=()=>show('art');$('#tFb').onclick=()=>show('fb');
+$('#tLang').onclick=()=>{LANG=LANG==='en'?'th':'en';store.set('lang',LANG);chrome();if(mode==='art'){buildArt();if(A.sel)artInfo(A.sel.id);else artPanel()}else if(mode==='fb'){buildFb();fbPanel()}};
+$('#bReset').onclick=()=>GL.reset();
+$('#tGuide').onclick=()=>{GUIDE.on=!GUIDE.on;store.set('guide',GUIDE.on?'1':'0');chrome();if(mode==='home'&&GUIDE.on)show(STEPS[Math.max(0,curStep())].m);else rerender()};
+$('#bPanel').onclick=()=>{$('#app').classList.toggle('wide');chrome()};
+$('#bHs').onclick=e=>{GL.showHs=!GL.showHs;e.currentTarget.setAttribute('aria-pressed',String(GL.showHs));chrome()};
+if(!window.THREE){chrome();$('#landing').append(h('p',{class:'log bad'},T(N('The 3D library (Three.js) did not load. Check your connection and reload the page.','โหลดไลบรารี 3 มิติ (Three.js) ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วโหลดหน้าใหม่'))));$('#tArt').disabled=$('#tFb').disabled=true;return}
+mats();artReset(MODELS[0]);GL.init();TI.init();HL.init();chrome();
+(async()=>{try{if(!window.claude||!window.claude.use)return;const[a,u]=await Promise.all([window.claude.use('artifact'),window.claude.use('user')]);
+  OWN.art=a;OWN.can=!!(a&&u&&await u.isOwner());if(OWN.can)rerender()}catch(e){}})();
+})();
+</script>
+
+</body></html>
